@@ -1,0 +1,466 @@
+#include "VUMeterComponent.h"
+#include <cmath>
+#include <algorithm>
+
+namespace LeviaUI
+{
+    VUMeterComponent::VUMeterComponent()
+    {
+        setInterceptsMouseClicks(false, false);
+    }
+
+    void VUMeterComponent::snapNeedleToGrDb(float grDb) noexcept
+    {
+        targetGrDb = std::clamp(grDb, 0.0f, 20.0f);
+        needleGrDb = targetGrDb;
+        needleVel  = 0.0f;
+        lampGlow   = powerOn ? 1.0f : 0.0f;
+    }
+
+    void VUMeterComponent::tickBallistics(float dtSec) noexcept
+    {
+        const float dt = std::clamp(dtSec, 0.001f, 0.05f);
+
+        // Authentic VU mechanical movement: 2nd-order damped oscillator
+        // Slightly faster attack response than release, subtle organic inertia
+        const bool rising  = (targetGrDb > needleGrDb);
+        const float omega  = rising ? 24.0f : 16.5f;
+        const float zeta   = rising ? 0.78f : 0.86f;
+
+        const float acc = omega * omega * (targetGrDb - needleGrDb)
+                        - 2.0f * zeta * omega * needleVel;
+        needleVel  += acc * dt;
+        needleGrDb += needleVel * dt;
+
+        if (needleGrDb < 0.0f)
+        {
+            needleGrDb = 0.0f;
+            needleVel  = std::max(0.0f, needleVel * -0.15f);
+        }
+        else if (needleGrDb > 18.0f)
+        {
+            needleGrDb = 18.0f;
+            needleVel  = std::min(0.0f, needleVel * -0.15f);
+        }
+
+        // Smooth filament warm-up / cool-down when Power toggles
+        const float targetLamp = powerOn ? 1.0f : 0.0f;
+        lampGlow += (targetLamp - lampGlow) * std::min(1.0f, dt * 8.0f);
+    }
+
+    float VUMeterComponent::grDbToAngleRad(float grDb) const noexcept
+    {
+        // Piecewise non-linear analog scale matching the printed reference marks:
+        //   0 dB -> +48.5 deg (right resting position)
+        //   1 dB -> +34.5 deg
+        //   3 dB -> +15.0 deg
+        //   6 dB -> -13.5 deg
+        //  10 dB -> -44.0 deg
+        //  15 dB -> -50.5 deg (far-left end stop)
+        struct Point { float db; float deg; };
+        static constexpr Point kScale[] = {
+            {  0.0f,  48.5f },
+            {  1.0f,  34.5f },
+            {  3.0f,  15.0f },
+            {  6.0f, -13.5f },
+            { 10.0f, -44.0f },
+            { 15.0f, -50.5f }
+        };
+
+        const float g = std::clamp(grDb, 0.0f, 15.0f);
+        float deg = kScale[0].deg;
+        for (int i = 0; i < 5; ++i)
+        {
+            if (g <= kScale[i + 1].db)
+            {
+                const float t = (g - kScale[i].db) / (kScale[i + 1].db - kScale[i].db);
+                deg = kScale[i].deg + t * (kScale[i + 1].deg - kScale[i].deg);
+                break;
+            }
+        }
+        return juce::degreesToRadians(deg);
+    }
+
+    juce::Path VUMeterComponent::buildBakeliteHousingPath(float cx, float cy, float R) const
+    {
+        // Vintage British Ernst Turner / Sifam fan-shield silhouette matching reference photo proportions
+        const float topY   = cy - R * 0.800f;
+        const float shX    = R * 0.805f;
+        const float shY    = cy - R * 0.375f;
+        const float midX   = R * 0.748f;
+        const float midY   = cy + R * 0.165f;
+        const float botY   = cy + R * 0.820f;
+
+        juce::Path p;
+        p.startNewSubPath(cx - shX, shY);
+        p.cubicTo(cx - shX * 0.68f, topY - R * 0.02f,
+                  cx + shX * 0.68f, topY - R * 0.02f,
+                  cx + shX, shY);
+        p.cubicTo(cx + shX * 1.01f, cy - R * 0.09f,
+                  cx + midX * 1.02f, midY,
+                  cx + R * 0.61f, cy + R * 0.43f);
+        p.cubicTo(cx + R * 0.44f, botY + R * 0.01f,
+                  cx - R * 0.44f, botY + R * 0.01f,
+                  cx - R * 0.61f, cy + R * 0.43f);
+        p.cubicTo(cx - midX * 1.02f, midY,
+                  cx - shX * 1.01f, cy - R * 0.09f,
+                  cx - shX, shY);
+        p.closeSubPath();
+        return p;
+    }
+
+    juce::Path VUMeterComponent::buildMeterWindowPath(float cx, float cy, float R) const
+    {
+        // Recessed glass fan window nestled cleanly inside Bakelite housing
+        const float topY   = cy - R * 0.715f;
+        const float shX    = R * 0.715f;
+        const float shY    = cy - R * 0.340f;
+        const float botX   = R * 0.595f;
+        const float botY   = cy + R * 0.190f;
+
+        juce::Path p;
+        p.startNewSubPath(cx - shX, shY);
+        p.cubicTo(cx - shX * 0.65f, topY - R * 0.018f,
+                  cx + shX * 0.65f, topY - R * 0.018f,
+                  cx + shX, shY);
+        p.cubicTo(cx + shX * 1.00f, cy - R * 0.06f,
+                  cx + botX * 1.07f, botY - R * 0.02f,
+                  cx + botX * 0.89f, botY);
+        p.quadraticTo(cx, botY + R * 0.024f,
+                      cx - botX * 0.89f, botY);
+        p.cubicTo(cx - botX * 1.07f, botY - R * 0.02f,
+                  cx - shX * 1.00f, cy - R * 0.06f,
+                  cx - shX, shY);
+        p.closeSubPath();
+        return p;
+    }
+
+    void VUMeterComponent::resized()
+    {
+        cachedStaticLayer = {};
+    }
+
+    void VUMeterComponent::rebuildStaticCache(float scale)
+    {
+        const int w = getWidth();
+        const int h = getHeight();
+        if (w <= 4 || h <= 4)
+            return;
+
+        const int imgW = std::max(1, static_cast<int>(std::ceil(static_cast<float>(w) * scale)));
+        const int imgH = std::max(1, static_cast<int>(std::ceil(static_cast<float>(h) * scale)));
+        cachedStaticLayer = juce::Image(juce::Image::ARGB, imgW, imgH, true);
+        cachedScale = scale;
+        cachedPower = powerOn;
+
+        juce::Graphics g(cachedStaticLayer);
+        g.addTransform(juce::AffineTransform::scale(scale));
+
+        const float cx = static_cast<float>(w) * 0.5f;
+        const float cy = static_cast<float>(h) * 0.5f;
+        // Main crimson ring radius leaves generous margin for outer pinstripe & unclipped soft shadow
+        const float R  = std::min(static_cast<float>(w), static_cast<float>(h)) * 0.390f;
+
+        // --- 1. Outer Crimson Pinstripe Ring ---
+        const float pinR = R * 1.055f;
+        g.setColour(Palette::crimsonBase);
+        g.drawEllipse(cx - pinR, cy - pinR, pinR * 2.0f, pinR * 2.0f, std::max(1.5f, R * 0.020f));
+
+        // --- 2. Soft Physical Shadow Beneath Bold Crimson Meter Ring ---
+        LeviaLookAndFeel::drawSoftCircularShadow(g, cx, cy, R * 1.005f, 0.52f, 0.65f);
+
+        // --- 3. Bold 3D-Beveled Crimson Circular Bezel Ring ---
+        juce::ColourGradient ringGrad(Palette::crimsonHighlight, cx - R * 0.7f, cy - R * 0.7f,
+                                      Palette::crimsonDark,      cx + R * 0.75f, cy + R * 0.75f, false);
+        ringGrad.addColour(0.45, Palette::crimsonBase);
+        g.setGradientFill(ringGrad);
+        g.fillEllipse(cx - R, cy - R, R * 2.0f, R * 2.0f);
+
+        // Subtle specular rim around crimson ring
+        juce::ColourGradient ringRim(juce::Colours::white.withAlpha(0.24f), cx - R, cy - R,
+                                     juce::Colours::black.withAlpha(0.35f), cx + R, cy + R, false);
+        g.setGradientFill(ringRim);
+        g.drawEllipse(cx - R + 0.8f, cy - R + 0.8f, (R - 0.8f) * 2.0f, (R - 0.8f) * 2.0f, 1.3f);
+
+        // --- 4. Fan-Shaped Black Bakelite Meter Housing + Cast Shadow onto Crimson Ring ---
+        const juce::Path housingPath = buildBakeliteHousingPath(cx, cy, R);
+
+        // Multi-layer soft cast shadow under Bakelite housing (top-left light -> down-right)
+        for (int s = 3; s >= 1; --s)
+        {
+            const float f = static_cast<float>(s);
+            juce::Path sh = housingPath;
+            sh.applyTransform(juce::AffineTransform::translation(R * 0.020f * f, R * 0.032f * f));
+            g.setColour(juce::Colour(0xFF140808).withAlpha(0.16f + 0.06f * (4.0f - f)));
+            g.fillPath(sh);
+        }
+
+        // Matte black Bakelite body with realistic top-left lighting gradient
+        juce::ColourGradient bodyGrad(juce::Colour(0xFF42413F), cx - R * 0.55f, cy - R * 0.65f,
+                                      juce::Colour(0xFF181817), cx + R * 0.55f, cy + R * 0.70f, false);
+        bodyGrad.addColour(0.55, Palette::meterHousing);
+        g.setGradientFill(bodyGrad);
+        g.fillPath(housingPath);
+
+        // Tactile Bakelite beveled rim highlight
+        juce::ColourGradient housingRim(juce::Colours::white.withAlpha(0.26f), cx - R * 0.6f, cy - R * 0.7f,
+                                        juce::Colours::black.withAlpha(0.55f), cx + R * 0.6f, cy + R * 0.7f, false);
+        g.setGradientFill(housingRim);
+        g.strokePath(housingPath, juce::PathStrokeType(std::max(1.2f, R * 0.015f)));
+
+        // Subtle curved step dividing upper window bezel from lower solid Bakelite chin
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            g.reduceClipRegion(housingPath);
+            juce::Path chinSep;
+            chinSep.startNewSubPath(cx - R * 0.62f, cy + R * 0.24f);
+            chinSep.quadraticTo(cx, cy + R * 0.29f, cx + R * 0.62f, cy + R * 0.24f);
+            g.setColour(juce::Colours::white.withAlpha(0.08f));
+            g.strokePath(chinSep, juce::PathStrokeType(1.2f));
+        }
+
+        // --- 5. Two Lower Socket-Head Mounting Screws on Crimson Ring (7:30 & 4:30) ---
+        const float screwR = R * 0.068f;
+        LeviaLookAndFeel::drawHexSocketScrew(g, cx - R * 0.595f, cy + R * 0.655f, screwR);
+        LeviaLookAndFeel::drawHexSocketScrew(g, cx + R * 0.595f, cy + R * 0.655f, screwR);
+
+        // --- 6. Lower Center Recessed Zero-Adjust Slotted Black Screw ---
+        {
+            const float zx = cx;
+            const float zy = cy + R * 0.530f;
+            const float zr = R * 0.072f;
+
+            // Counterbore shadow
+            g.setColour(juce::Colour(0xFF0A0A09));
+            g.fillEllipse(zx - zr * 1.15f, zy - zr * 1.15f, zr * 2.3f, zr * 2.3f);
+
+            juce::ColourGradient zGrad(juce::Colour(0xFF474643), zx - zr, zy - zr,
+                                       juce::Colour(0xFF1D1D1C), zx + zr, zy + zr, false);
+            g.setGradientFill(zGrad);
+            g.fillEllipse(zx - zr, zy - zr, zr * 2.0f, zr * 2.0f);
+
+            // Diagonal screwdriver slot
+            const float sl = zr * 0.78f;
+            g.setColour(juce::Colour(0xFF0E0E0D));
+            g.drawLine(zx - sl * 0.70f, zy + sl * 0.70f, zx + sl * 0.70f, zy - sl * 0.70f, std::max(1.5f, zr * 0.28f));
+            g.setColour(juce::Colours::white.withAlpha(0.14f));
+            g.drawLine(zx - sl * 0.65f + 0.8f, zy + sl * 0.65f + 0.8f,
+                       zx + sl * 0.65f + 0.8f, zy - sl * 0.65f + 0.8f, 0.8f);
+        }
+
+        // --- 7. Recessed Glass Meter Window & Vintage Backlit Dial ---
+        const juce::Path winPath = buildMeterWindowPath(cx, cy, R);
+
+        // Outer beveled window sill rim
+        juce::ColourGradient sillGrad(juce::Colour(0xFF0C0C0B), cx - R * 0.5f, cy - R * 0.6f,
+                                      juce::Colour(0xFF565552), cx + R * 0.5f, cy + R * 0.3f, false);
+        g.setGradientFill(sillGrad);
+        g.strokePath(winPath, juce::PathStrokeType(std::max(2.6f, R * 0.032f)));
+
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            g.reduceClipRegion(winPath);
+
+            // Warm vintage parchment face base gradient
+            juce::ColourGradient faceGrad(Palette::meterFaceMid,   cx, cy - R * 0.62f,
+                                          Palette::meterFaceLight, cx, cy + R * 0.18f, false);
+            g.setGradientFill(faceGrad);
+            g.fillPath(winPath);
+
+            // Incandescent filament warm amber backlight radiating up from bottom center
+            if (powerOn)
+            {
+                juce::ColourGradient glow(Palette::meterGlowCore.withAlpha(0.75f), cx, cy + R * 0.18f,
+                                          Palette::meterGlowCore.withAlpha(0.0f),  cx, cy - R * 0.45f, true);
+                glow.addColour(0.42, juce::Colour(0xFFF6D68A).withAlpha(0.45f));
+                g.setGradientFill(glow);
+                g.fillPath(winPath);
+            }
+            else
+            {
+                // Dimmed cool-parchment shade when unit is bypassed/off
+                g.setColour(juce::Colour(0xFF423C30).withAlpha(0.28f));
+                g.fillPath(winPath);
+            }
+
+            // Deep recessed inner bezel shadow around upper arch & sides (top-left light source)
+            for (int k = 7; k >= 1; --k)
+            {
+                const float strokeW = R * 0.017f * static_cast<float>(k);
+                const float alpha   = 0.042f * (8.0f - static_cast<float>(k)) * 0.45f;
+                juce::Path shadowPath = winPath;
+                shadowPath.applyTransform(juce::AffineTransform::translation(R * 0.010f, R * 0.018f));
+                g.setColour(juce::Colour(0xFF282218).withAlpha(alpha));
+                g.strokePath(shadowPath, juce::PathStrokeType(strokeW));
+            }
+
+            // Extra top inner shadow cast by overhanging Bakelite brow
+            juce::ColourGradient browShadow(juce::Colour(0xFF231E15).withAlpha(0.48f), cx, cy - R * 0.65f,
+                                            juce::Colour(0xFF231E15).withAlpha(0.0f),  cx, cy - R * 0.34f, false);
+            g.setGradientFill(browShadow);
+            g.fillPath(winPath);
+
+            // --- Authentic Curved Scale Arc & Markings (0, 1, 3, 6, 10) ---
+            const float pivX  = cx;
+            const float pivY  = cy + R * 0.34f;
+            const float arcR  = R * 0.815f;
+            const float aZero = grDbToAngleRad(0.0f);
+            const float aTen  = grDbToAngleRad(10.0f);
+
+            juce::Path scaleArc;
+            scaleArc.addCentredArc(pivX, pivY, arcR, arcR, 0.0f, aTen, aZero, true);
+            g.setColour(Palette::inkDark.withAlpha(0.86f));
+            g.strokePath(scaleArc, juce::PathStrokeType(std::max(1.0f, R * 0.011f)));
+
+            // Bold zero calibration rectangular bar sitting right above the 0 dB tick
+            {
+                const float a0Start = grDbToAngleRad(0.32f);
+                const float a0End   = grDbToAngleRad(0.0f);
+                juce::Path zeroBlock;
+                zeroBlock.addCentredArc(pivX, pivY, arcR + R * 0.025f, arcR + R * 0.025f, 0.0f, a0Start, a0End, true);
+                g.setColour(Palette::inkDark.withAlpha(0.90f));
+                g.strokePath(zeroBlock, juce::PathStrokeType(std::max(3.5f, R * 0.044f),
+                                                             juce::PathStrokeType::curved,
+                                                             juce::PathStrokeType::butt));
+            }
+
+            // Major scale ticks & numbers matching reference photo layout
+            struct TickSpec { float db; const char* label; bool above; float tickLen; };
+            const TickSpec ticks[] = {
+                {  0.0f, "0",  false, 0.060f },
+                {  1.0f, "1",  true,  0.060f },
+                {  3.0f, "3",  true,  0.060f },
+                {  6.0f, "6",  true,  0.060f },
+                { 10.0f, "10", false, 0.068f }
+            };
+
+            const juce::Font numFont = LeviaLookAndFeel::makeHardwareFont(std::max(8.5f, R * 0.100f), false);
+            g.setFont(numFont);
+            g.setColour(Palette::inkDark.withAlpha(0.90f));
+
+            for (const auto& t : ticks)
+            {
+                const float a  = grDbToAngleRad(t.db);
+                const float sx = std::sin(a);
+                const float cyDir = -std::cos(a);
+
+                const float rIn  = arcR - R * (t.above ? 0.015f : t.tickLen);
+                const float rOut = arcR + R * (t.above ? t.tickLen : 0.018f);
+                g.drawLine(pivX + sx * rIn,  pivY + cyDir * rIn,
+                           pivX + sx * rOut, pivY + cyDir * rOut,
+                           std::max(1.1f, R * 0.012f));
+
+                const float rLbl = arcR + R * (t.above ? 0.125f : -0.115f);
+                const float lx   = pivX + sx * rLbl;
+                const float ly   = pivY + cyDir * rLbl;
+
+                juce::Graphics::ScopedSaveState ts(g);
+                g.addTransform(juce::AffineTransform::rotation(a, lx, ly));
+                g.drawText(t.label,
+                           juce::Rectangle<float>(lx - R * 0.14f, ly - R * 0.08f, R * 0.28f, R * 0.16f),
+                           juce::Justification::centred, false);
+            }
+
+            // Secondary subtle "5" mark above the far-left 10 tick (faithful vintage double-scale detail)
+            {
+                const float a = grDbToAngleRad(9.2f);
+                const float sx = std::sin(a);
+                const float cyDir = -std::cos(a);
+                const float lx = pivX + sx * (arcR + R * 0.120f);
+                const float ly = pivY + cyDir * (arcR + R * 0.120f);
+                juce::Graphics::ScopedSaveState ts(g);
+                g.addTransform(juce::AffineTransform::rotation(a, lx, ly));
+                g.setFont(LeviaLookAndFeel::makeHardwareFont(std::max(7.5f, R * 0.088f), false));
+                g.drawText("5", juce::Rectangle<float>(lx - R * 0.10f, ly - R * 0.06f, R * 0.20f, R * 0.12f),
+                           juce::Justification::centred, false);
+            }
+
+            // Crisp "-dB COMPRESSION" center typography (clean separation from 10 and 0 ticks)
+            g.setFont(LeviaLookAndFeel::makeHardwareFont(std::max(8.5f, R * 0.105f), false));
+            g.setColour(Palette::inkDark.withAlpha(0.88f));
+            g.drawText("-dB COMPRESSION",
+                       juce::Rectangle<float>(cx - R * 0.48f, cy - R * 0.20f, R * 0.96f, R * 0.16f),
+                       juce::Justification::centred, false);
+
+            // Tiny dark metallic pivot hub peeking at bottom edge of the window
+            const float hubR = R * 0.145f;
+            juce::ColourGradient hubGrad(juce::Colour(0xFF5A564D), cx, cy + R * 0.12f,
+                                         juce::Colour(0xFF1F1D1B), cx, cy + R * 0.28f, false);
+            g.setGradientFill(hubGrad);
+            g.fillEllipse(cx - hubR, cy + R * 0.115f, hubR * 2.0f, hubR * 1.65f);
+        }
+    }
+
+    void VUMeterComponent::paint(juce::Graphics& g)
+    {
+        const float scale = std::clamp(g.getInternalContext().getPhysicalPixelScaleFactor(), 1.0f, 3.0f);
+        if (!cachedStaticLayer.isValid() || std::abs(scale - cachedScale) > 0.01f || cachedPower != powerOn)
+            rebuildStaticCache(scale);
+
+        // 1. Draw cached HiDPI meter bezel, Bakelite housing, screws, and dial face
+        g.drawImage(cachedStaticLayer, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
+
+        // 2. Draw dynamic analog needle + needle shadow + glass reflection clipped to meter window
+        const float cx = static_cast<float>(getWidth()) * 0.5f;
+        const float cy = static_cast<float>(getHeight()) * 0.5f;
+        const float R  = std::min(static_cast<float>(getWidth()), static_cast<float>(getHeight())) * 0.390f;
+
+        const juce::Path winPath = buildMeterWindowPath(cx, cy, R);
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            g.reduceClipRegion(winPath);
+
+            const float pivX   = cx;
+            const float pivY   = cy + R * 0.34f;
+            const float angle  = grDbToAngleRad(needleGrDb);
+            const float sx     = std::sin(angle);
+            const float cyDir  = -std::cos(angle);
+            const float perpX  = -cyDir;
+            const float perpY  = sx;
+
+            const float len    = R * 0.895f;
+            const float tipX   = pivX + sx * len;
+            const float tipY   = pivY + cyDir * len;
+            const float baseW  = std::max(1.5f, R * 0.017f);
+            const float tipW   = std::max(0.75f, R * 0.006f);
+
+            // Subtle needle drop shadow cast onto parchment face (down-right)
+            {
+                const float ox = R * 0.016f;
+                const float oy = R * 0.024f;
+                juce::Path needleSh;
+                needleSh.startNewSubPath(pivX + ox - perpX * baseW, pivY + oy - perpY * baseW);
+                needleSh.lineTo(tipX + ox - perpX * tipW,  tipY + oy - perpY * tipW);
+                needleSh.lineTo(tipX + ox + perpX * tipW,  tipY + oy + perpY * tipW);
+                needleSh.lineTo(pivX + ox + perpX * baseW, pivY + oy + perpY * baseW);
+                needleSh.closeSubPath();
+                g.setColour(juce::Colour(0xFF1F1A12).withAlpha(0.22f));
+                g.fillPath(needleSh);
+            }
+
+            // Crisp tapered vintage black meter pointer needle
+            {
+                juce::Path needle;
+                needle.startNewSubPath(pivX - perpX * baseW, pivY - perpY * baseW);
+                needle.lineTo(tipX - perpX * tipW, tipY - perpY * tipW);
+                needle.lineTo(tipX + perpX * tipW, tipY + perpY * tipW);
+                needle.lineTo(pivX + perpX * baseW, pivY + perpY * baseW);
+                needle.closeSubPath();
+                g.setColour(juce::Colour(0xFF191817));
+                g.fillPath(needle);
+
+                // Small balanced arrow counter-tip just before the end (classic Sifam detail)
+                const float dotR = std::max(1.8f, R * 0.020f);
+                const float dx = pivX + sx * (len * 0.945f);
+                const float dy = pivY + cyDir * (len * 0.945f);
+                g.fillEllipse(dx - dotR, dy - dotR, dotR * 2.0f, dotR * 2.0f);
+            }
+
+            // Subtle curved protective glass sheen across top-left of window
+            juce::ColourGradient glassSpec(juce::Colours::white.withAlpha(0.14f), cx - R * 0.35f, cy - R * 0.62f,
+                                           juce::Colours::white.withAlpha(0.0f),  cx + R * 0.20f, cy - R * 0.10f, false);
+            g.setGradientFill(glassSpec);
+            g.fillEllipse(cx - R * 0.58f, cy - R * 0.66f, R * 0.92f, R * 0.42f);
+        }
+    }
+} // namespace LeviaUI
