@@ -39,9 +39,10 @@ namespace LeviaDSP
                                  double& outL, double& outR) noexcept;
 
         double getCurrentAutoGainDb() const noexcept { return autoGainDbState; }
+        bool   isFullyBypassed()      const noexcept { return (powerRampTarget <= 0.0 && powerRampCurrent <= 0.0); }
 
     private:
-        double readDelayedDry(int ch, double delaySamples) const noexcept;
+        double readDelayedDry(int ch) const noexcept;
         void   applySafetyLimiter(double& L, double& R) noexcept;
 
         double sr = 48000.0;
@@ -60,10 +61,14 @@ namespace LeviaDSP
         double driveTotalDb      = 0.0;
         double staticEstGrDb     = 0.0;
         double dryLatency        = 0.0;
+        int    dryDelayInt       = 0;
+        double dryDelayFrac      = 0.0;
 
         double slowGrTrackCoeff  = 0.9999;
         double slowGrTrackDb     = 0.0;
         double autoGainDbState   = 0.0;
+        double lastTotalGainDb   = -999.0;
+        double lastTotalGainLin  = 1.0;
 
         std::array<std::array<double, kMaxDelayBuffer>, kMaxChannels> dryDelayBuf {};
         int delayWriteIdx = 0;

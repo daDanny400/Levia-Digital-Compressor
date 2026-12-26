@@ -112,8 +112,10 @@ private:
     // Pre-prepared TubeStages for 1x, 2x, 4x so switching oversampling requires zero allocations
     std::array<LeviaDSP::TubeStage, 3> tubeStages;
 
-    // Input drive smoother (zipper-free input drive + trim)
+    // Input drive smoother (zipper-free input drive + trim) + cached linear gain
     LeviaDSP::OnePoleSmoother inputGainDbSmoother;
+    double lastDriveDb   = -999.0;
+    double lastDriveGain = 1.0;
 
     // Pre-allocated real-time scratch buffers
     juce::AudioBuffer<double> workBuffer;

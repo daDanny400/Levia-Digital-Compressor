@@ -51,26 +51,25 @@ namespace LeviaDSP
         driveTotalDb  = clamp(inputDriveTotalDb, -24.0, 36.0);
         staticEstGrDb = clamp(staticEstimatedGrDb, 0.0, 24.0);
         dryLatency    = clamp(dryDelaySamples, 0.0, static_cast<double>(kMaxDelayBuffer - 3));
+        dryDelayInt   = static_cast<int>(std::floor(dryLatency));
+        dryDelayFrac  = dryLatency - static_cast<double>(dryDelayInt);
 
         manualGainDbSmoother.setTarget(clamp(outputAttenDb + manualMakeupDb, -24.0, 30.0));
         wetMixSmoother.setTarget(clamp(dryWetPct * 0.01, 0.0, 1.0));
         powerRampTarget = powerEnabled ? 1.0 : 0.0;
     }
 
-    double OutputStage::readDelayedDry(int ch, double delaySamples) const noexcept
+    double OutputStage::readDelayedDry(int ch) const noexcept
     {
         const auto idx = static_cast<size_t>(ch == 0 ? 0 : 1);
-        if (delaySamples <= 1.0e-4)
-            return dryDelayBuf[idx][static_cast<size_t>(delayWriteIdx)];
+        const int  idx0 = (delayWriteIdx - dryDelayInt) & (kMaxDelayBuffer - 1);
+        if (dryDelayFrac <= 1.0e-5)
+            return dryDelayBuf[idx][static_cast<size_t>(idx0)];
 
-        const int    dInt  = static_cast<int>(std::floor(delaySamples));
-        const double frac  = delaySamples - static_cast<double>(dInt);
-        const int    idx0  = (delayWriteIdx - dInt + kMaxDelayBuffer) & (kMaxDelayBuffer - 1);
-        const int    idx1  = (idx0 - 1 + kMaxDelayBuffer) & (kMaxDelayBuffer - 1);
-
-        const double s0 = dryDelayBuf[idx][static_cast<size_t>(idx0)];
-        const double s1 = dryDelayBuf[idx][static_cast<size_t>(idx1)];
-        return s0 + frac * (s1 - s0);
+        const int    idx1 = (idx0 - 1) & (kMaxDelayBuffer - 1);
+        const double s0   = dryDelayBuf[idx][static_cast<size_t>(idx0)];
+        const double s1   = dryDelayBuf[idx][static_cast<size_t>(idx1)];
+        return s0 + dryDelayFrac * (s1 - s0);
     }
 
     void OutputStage::applySafetyLimiter(double& L, double& R) noexcept
@@ -94,14 +93,14 @@ namespace LeviaDSP
         R *= limGainEnv;
 
         // Soft hyperbolic safety backstop only above ceiling (exact unity below kCeiling)
-        auto softCatch = [kCeiling](double v) noexcept -> double
+        auto softCatch = [](double v) noexcept -> double
         {
             const double av = std::abs(v);
             if (av <= kCeiling)
                 return v;
-            const double headroom = 1.0 - kCeiling; // ~0.03395
+            constexpr double headroom = 1.0 - kCeiling; // ~0.03395
             const double excess = (av - kCeiling) / headroom;
-            const double outMag = kCeiling + headroom * std::tanh(excess);
+            const double outMag = kCeiling + headroom * fastTanh(excess);
             return (v >= 0.0) ? outMag : -outMag;
         };
 
@@ -118,8 +117,14 @@ namespace LeviaDSP
         dryDelayBuf[0][static_cast<size_t>(delayWriteIdx)] = dryL;
         dryDelayBuf[1][static_cast<size_t>(delayWriteIdx)] = dryR;
 
-        const double alignedDryL = readDelayedDry(0, dryLatency);
-        const double alignedDryR = readDelayedDry(1, dryLatency);
+        const double wetAmt = wetMixSmoother.getNext();
+        double alignedDryL = dryL;
+        double alignedDryR = dryR;
+        if (wetAmt < 0.999999 && dryLatency > 1.0e-4)
+        {
+            alignedDryL = readDelayedDry(0);
+            alignedDryR = readDelayedDry(1);
+        }
 
         delayWriteIdx = (delayWriteIdx + 1) & (kMaxDelayBuffer - 1);
 
@@ -138,16 +143,24 @@ namespace LeviaDSP
         autoGainDbState = autoGainDbSmoother.getNext();
 
         const double manualDb   = manualGainDbSmoother.getNext();
-        const double totalGain  = dbToGain(manualDb + autoGainDbState);
+        const double totalDb    = manualDb + autoGainDbState;
+        if (std::abs(totalDb - lastTotalGainDb) > 1.0e-7)
+        {
+            lastTotalGainDb  = totalDb;
+            lastTotalGainLin = fastDbToGain(totalDb);
+        }
+        const double totalGain = lastTotalGainLin;
 
         double procL = wetL * totalGain;
         double procR = wetR * totalGain;
 
         // Latency-aligned parallel Dry / Wet mix
-        const double wetAmt = wetMixSmoother.getNext();
-        const double dryAmt = 1.0 - wetAmt;
-        procL = dryAmt * alignedDryL + wetAmt * procL;
-        procR = dryAmt * alignedDryR + wetAmt * procR;
+        if (wetAmt < 0.999999)
+        {
+            const double dryAmt = 1.0 - wetAmt;
+            procL = dryAmt * alignedDryL + wetAmt * procL;
+            procR = dryAmt * alignedDryR + wetAmt * procR;
+        }
 
         if (limiterOn)
             applySafetyLimiter(procL, procR);

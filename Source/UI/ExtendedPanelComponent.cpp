@@ -226,20 +226,30 @@ namespace LeviaUI
 
     void ExtendedPanelComponent::tickMeters(float dtSec)
     {
-        levelMeter.updateLevels(processor.getMeterInPeakL(),
-                                processor.getMeterInPeakR(),
-                                processor.getMeterGrDb(),
-                                processor.getMeterOutPeakL(),
-                                processor.getMeterOutPeakR(),
-                                dtSec);
-        levelMeter.repaint();
+        if (levelMeter.updateLevels(processor.getMeterInPeakL(),
+                                    processor.getMeterInPeakR(),
+                                    processor.getMeterGrDb(),
+                                    processor.getMeterOutPeakL(),
+                                    processor.getMeterOutPeakR(),
+                                    dtSec))
+        {
+            levelMeter.repaint();
+        }
 
         const float ag = processor.getMeterAutoGainDb();
-        const juce::String sign = (ag >= 0.05f) ? "+" : "";
-        autoGainReadout.setText("AUTO: " + sign + juce::String(ag, 1) + " dB", juce::dontSendNotification);
+        const int agTenths = static_cast<int>(std::lround(ag * 10.0f));
+        if (agTenths != lastAutoGainTenths)
+        {
+            lastAutoGainTenths = agTenths;
+            const juce::String sign = (agTenths >= 1) ? "+" : "";
+            autoGainReadout.setText("AUTO: " + sign + juce::String(static_cast<float>(agTenths) * 0.1f, 1) + " dB",
+                                    juce::dontSendNotification);
+        }
 
-        undoBtn.setEnabled(processor.getUndoManager().canUndo());
-        redoBtn.setEnabled(processor.getUndoManager().canRedo());
+        const bool canU = processor.getUndoManager().canUndo();
+        const bool canR = processor.getUndoManager().canRedo();
+        if (undoBtn.isEnabled() != canU) undoBtn.setEnabled(canU);
+        if (redoBtn.isEnabled() != canR) redoBtn.setEnabled(canR);
     }
 
     void ExtendedPanelComponent::rebuildDarkFaceplateCache(int w, int h, float scale)
@@ -261,15 +271,22 @@ namespace LeviaUI
         const float W = static_cast<float>(w);
         const float H = static_cast<float>(h);
 
-        // --- 1. Dark Vintage Brushed Anodized Faceplate (Identical material & lighting to main cream panel, darkened) ---
+        // --- 1. Dark Vintage Brushed Anodized Faceplate with Overhead Ceiling-Light Gradient ---
         {
-            juce::ColourGradient baseGrad(Palette::bayBgTop,    W * 0.5f, 0.0f,
-                                          Palette::bayBgBottom, W * 0.5f, H, false);
+            juce::ColourGradient baseGrad(juce::Colour(0xFF545049), W * 0.5f, 0.0f,
+                                          juce::Colour(0xFF282622), W * 0.5f, H, false);
             baseGrad.addColour(0.45, Palette::bayBgMid);
             g.setGradientFill(baseGrad);
             g.fillRect(0.0f, 0.0f, W, H);
 
-            // Matching side edge vignettes
+            // Soft overhead ceiling down-light pool sweeping from top-center downward
+            juce::ColourGradient ceilingLight(juce::Colour(0xFFFFFBF2).withAlpha(0.13f), W * 0.50f, -H * 0.25f,
+                                              juce::Colours::transparentWhite,           W * 0.50f,  H * 0.92f, true);
+            ceilingLight.addColour(0.48, juce::Colour(0xFFFFFBF2).withAlpha(0.055f));
+            g.setGradientFill(ceilingLight);
+            g.fillRect(0.0f, 0.0f, W, H);
+
+            // Matching side edge & lower-corner depth vignettes
             juce::ColourGradient leftEdge(juce::Colours::black.withAlpha(0.32f), 0.0f, H * 0.5f,
                                           juce::Colours::transparentBlack,       W * 0.055f, H * 0.5f, false);
             g.setGradientFill(leftEdge);
@@ -280,11 +297,11 @@ namespace LeviaUI
             g.setGradientFill(rightEdge);
             g.fillRect(W * 0.93f, 0.0f, W * 0.07f, H);
 
-            // Consistent top-left overhead warm light wash
-            juce::ColourGradient topLight(juce::Colours::white.withAlpha(0.08f), W * 0.28f, 0.0f,
-                                          juce::Colours::white.withAlpha(0.0f),  W * 0.72f, H * 0.90f, true);
-            g.setGradientFill(topLight);
-            g.fillRect(0.0f, 0.0f, W, H);
+            // Subtle lower-edge falloff away from overhead ceiling fixture
+            juce::ColourGradient bottomShade(juce::Colours::transparentBlack,       W * 0.5f, H * 0.62f,
+                                             juce::Colours::black.withAlpha(0.22f), W * 0.5f, H, false);
+            g.setGradientFill(bottomShade);
+            g.fillRect(0.0f, H * 0.60f, W, H * 0.40f);
 
             // Matching horizontal brushed anodized micro-grain
             for (float y = 1.0f; y < H; y += 2.0f)

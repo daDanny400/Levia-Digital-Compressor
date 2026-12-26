@@ -25,7 +25,7 @@ namespace LeviaDSP
     public:
         static constexpr int kMaxChannels = 2;
 
-        void prepare(double oversampledRate) noexcept;
+        void prepare(double oversampledRate, int oversamplingFactor = 1) noexcept;
         void reset() noexcept;
 
         void setParameters(double saturationPct,
@@ -34,10 +34,21 @@ namespace LeviaDSP
 
         double processSample(int ch, double x, double grDb) noexcept;
 
+        /**
+         * High-throughput stereo oversampled block processor.
+         * Hoists GR-coupled bias, drive, compensation, and transformer parameters to base rate
+         * (4x less control work at 2x OS, 8x less at 4x OS) with zero libm calls in the inner loop.
+         */
+        void processStereoBlock(double* osL, double* osR,
+                                const double* grBase,
+                                int baseSamples,
+                                int osFactor) noexcept;
+
     private:
         void updateFilters() noexcept;
 
         double osSampleRate = 96000.0;
+        int    osFactorPrep = 1;
 
         double satNorm     = 0.25;
         bool   xfmrEnabled = true;
@@ -54,7 +65,8 @@ namespace LeviaDSP
         std::array<double,     kMaxChannels> xfmrLfStates { 0.0, 0.0 };
         double xfmrLfCoeff = 0.99;
 
-        // Per-channel saturation smoothers so stereo channels stay symmetrically smooth
+        // Per-channel smoothers for single-sample API + base-rate smoother for stereo block API
         std::array<OnePoleSmoother, kMaxChannels> satSmoothers;
+        OnePoleSmoother satSmootherBase;
     };
 } // namespace LeviaDSP

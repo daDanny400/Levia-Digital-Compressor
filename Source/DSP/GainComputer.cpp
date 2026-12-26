@@ -32,6 +32,11 @@ namespace LeviaDSP
                 break;
         }
 
+        invCurveScale = 1.0 / curveScaleDb;
+        const double modelKneeAdd = (tubeModel == LeviaParams::TubeModel::ModelA_Mastering6386) ? 2.0 : 0.0;
+        effKnee       = clamp(knee + modelKneeAdd, 0.0, 28.0);
+        halfKnee      = 0.5 * effKnee;
+        invTwoEffKnee = (effKnee > 0.05) ? (0.5 / effKnee) : 0.0;
         feedbackBoost = (detTopology == LeviaParams::DetectorTopology::Feedback) ? 1.45 : 1.0;
     }
 
@@ -40,7 +45,7 @@ namespace LeviaDSP
         if (excessDb <= 0.0)
             return 1.0;
 
-        const double progress = std::tanh(excessDb / curveScaleDb);
+        const double progress = fastTanh(excessDb * invCurveScale);
         const double minSlope = 0.12;
         const double rEff = 1.0 + (ratioMax - 1.0) * (minSlope + (1.0 - minSlope) * progress);
         return clamp(rEff, 1.0, 20.0);
@@ -48,20 +53,17 @@ namespace LeviaDSP
 
     double GainComputer::computeGainReductionDb(double detectorLevelDb) const noexcept
     {
-        const double modelKneeAdd = (tubeModel == LeviaParams::TubeModel::ModelA_Mastering6386) ? 2.0 : 0.0;
-        const double effKnee = clamp(knee + modelKneeAdd, 0.0, 28.0);
-        const double diff    = detectorLevelDb - threshold;
+        const double diff = detectorLevelDb - threshold;
 
         double excess = 0.0;
         if (effKnee > 0.05)
         {
-            const double halfKnee = 0.5 * effKnee;
             if (diff <= -halfKnee)
                 return 0.0;
             else if (diff < halfKnee)
             {
                 const double t = diff + halfKnee;
-                excess = (t * t) / (2.0 * effKnee);
+                excess = (t * t) * invTwoEffKnee;
             }
             else
                 excess = diff;

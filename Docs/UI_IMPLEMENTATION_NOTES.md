@@ -9,8 +9,8 @@ This document explains how **Levia Digital Compressor** recreates the reference 
 - **Exact Reference Aspect Ratio**: `1344 × 468` (`2.871795 : 1`), locked via JUCE `ComponentBoundsConstrainer` across resize sizes from `660 px` to `1860 px` wide.
 - **Zero Raster Source Dependencies**: Every faceplate grain line, bevel, screw, scale tick, typography mark, conical metal reflection, cream Bakelite bar knob, VU meter housing, and glass jewel facet is drawn procedurally using JUCE vector paths, gradients, and transforms.
 - **Two-Zone Hardware Layout**:
-  1. **Main Vintage Cream Faceplate** (`PluginEditor`): Exact hardware control layout (`TRIM`, `INPUT CONTROL`, `MODEL A/B/C`, `RECOVERY 1–6 / HOLD`, center `-dB COMPRESSION` fan VU meter, `AUTOGAIN OFF/ON`, `SATURATION 0–100`, `OUTPUT ATTENUATOR (dB)`, `DRY/WET`, `POWER` + LED, amber jewel pilot lamp, clean brushed cream left margin, and right-side silkscreen branding with bold **`LEVIA`** company mark above regular-weight **`DIGITAL COMPRESSOR`** product text).
-  2. **Collapsible Dark-Matched Studio Calibration Bay** (`ExtendedPanelComponent`): Toggled via a discreet engraved bottom-center pull-tab (`CALIBRATION & PRESETS v`) nestled beneath the VU meter bezel. Designed as a darkened visual twin of the main hardware faceplate — smoked-pewter brushed anodized aluminum with matching horizontal micro-grain, vignettes, specular bevels, 4-corner hex socket screws, a chamfered dark crimson outline frame around the 5 Dynamics knobs (`THRESHOLD`, `RATIO`, `ATTACK`, `RELEASE`, `KNEE`), a solid dark beveled crimson plate behind `SC HPF` and `MAKEUP`, crisp radial hardware scale ticks, darkened beveled hardware toolbar buttons/combo selectors, and a recessed stereo `IN / GR / OUT` LED meter bay.
+  1. **Main Vintage Cream Faceplate** (`PluginEditor`): Exact hardware control layout (`TRIM`, `INPUT CONTROL`, `MODEL A/B/C`, `RECOVERY 1–6 / HOLD`, center `-dB COMPRESSION` fan VU meter, `AUTOGAIN OFF/ON`, `SATURATION 0–100`, `OUTPUT ATTENUATOR (dB)`, `DRY/WET`, `POWER` + ruby-crimson LED, clean brushed cream margins, and right-side silkscreen branding with bold **`LEVIA`** company mark above regular-weight **`DIGITAL COMPRESSOR`** product text).
+  2. **Collapsible Dark-Matched Studio Calibration Bay** (`ExtendedPanelComponent`): Toggled via a discreet engraved bottom-center pull-tab (`CALIBRATION & PRESETS v`) nestled beneath the VU meter bezel. Designed as a darkened visual twin of the main hardware faceplate — smoked-pewter brushed anodized aluminum with matching ceiling-light falloff gradient, horizontal micro-grain, vignettes, specular bevels, 4-corner hex socket screws, a chamfered dark crimson outline frame around the 5 Dynamics knobs (`THRESHOLD`, `RATIO`, `ATTACK`, `RELEASE`, `KNEE`), a solid dark beveled crimson plate behind `SC HPF` and `MAKEUP`, crisp radial hardware scale ticks, darkened beveled hardware toolbar buttons/combo selectors, and a recessed stereo `IN / GR / OUT` LED meter bay.
 
 ---
 
@@ -33,9 +33,14 @@ Because JUCE clips child component painting to `getLocalBounds()`, every facepla
 
 ## 3. Material & Surface Rendering Techniques
 
-### Brushed Cream Anodized Aluminum Faceplate (`PluginEditor::rebuildFaceplateCache`)
+### Brushed Cream Anodized Aluminum Faceplate & Ceiling-Light Gradient (`PluginEditor::rebuildFaceplateCache`)
 - Rendered once into a HiDPI `juce::Image` cache (invalidated only on resize or display scale change).
-- Combines a subtle vertical studio gradient (`#E6E1D5` → `#DFD9CC` → `#D5CFC2`), edge-darkening horizontal vignette, overhead top-left warm specular wash, deterministic fine horizontal anodized micro-grain lines, and crisp `1.5 px` top highlight / `2.0 px` bottom shadow edge bevels.
+- Combines a vertical studio falloff gradient (`#EEE9DF` → `#E3DDD1` → `#C8C1B2`), a soft overhead **ceiling down-light radial pool** illuminating the top-center aluminum and falling off gently toward the lower corners, deterministic fine horizontal anodized micro-grain lines, and crisp `1.5 px` top highlight / `2.0 px` bottom shadow edge bevels.
+- The darkened Calibration Bay applies a matching smoked-pewter ceiling-light falloff gradient (`#545049` → `#3C3933` → `#282622`) so both panels share cohesive room lighting.
+
+### Embedded Cross-Platform Typography (SIL OFL 1.1)
+- `LeviaLookAndFeel::makeHardwareFont()` loads cached static `juce::Typeface::Ptr` instances exclusively from embedded binary font data (`Resources/Fonts/Outfit-Bold.ttf` and `Outfit-Regular.ttf` compiled via `juce_add_binary_data`). No commercial or system-installed fonts are imported or probed, guaranteeing identical rendering on Windows, macOS, and Linux and instant editor startup.
+- Bigger headings and company branding (`LEVIA`, `INPUT CONTROL`, `OUTPUT ATTENUATOR (dB)`, `THRESHOLD`..`MAKEUP`) render in Bold; basic/secondary text (`DIGITAL COMPRESSOR`, radial scale numbers, parameter readouts, toolbar controls) render in Regular.
 
 ### Conical Anisotropic Brushed Metal Knobs (`drawConicalBrushedMetal` & `drawCalibrationMiniKnob`)
 - Models lathed aluminum reflections using 64 angular wedges modulated by $\cos(2(\theta - \theta_{\text{light}}))$ plus a directional top-left cosine bias — creating authentic bright metallic "bowtie" wedges at `~10:30` and `~4:30` with deeper steel troughs at `~1:30` and `~7:30`.
@@ -52,8 +57,9 @@ Because JUCE clips child component painting to `getLocalBounds()`, every facepla
 - **Static HiDPI Cache**: Outer crimson pinstripe, soft directional ring shadow, beveled bold crimson ring (`#7C2A28`), two lower Allen socket screws, vintage British Ernst Turner / Sifam fan-shaped matte black Bakelite housing (with cast shadow onto the crimson ring), lower slotted zero-adjust screw, recessed bevel window sill, parchment dial face, incandescent bottom-center golden filament glow, multi-pass deep inner brow & top-left window shadows, curved scale (`0`, calibration block, `1`, `3`, `6`, `10`, `5`), and `-dB COMPRESSION` silkscreen.
 - **60 FPS Dynamic Layer**: Only the tapered black pointer needle (driven by 2nd-order spring-mass-damper mechanical ballistics), its soft offset dial shadow, and the curved upper glass specular reflection repaint each frame.
 
-### Amber Jewel Pilot Lamp & Power Controls
-- `drawAmberJewelLamp`: Radial warm light spill cast onto the surrounding cream faceplate, polished chrome bezel with multi-stop metallic reflections, dark inner seating ring, 12-facet diamond-cut glowing amber glass dome (`#FFF5BE` → `#FFD863` → `#E87E0C` → `#6B2102`), and top-left glass specular highlight. Smoothly dims to dark unlit amber glass when `POWER` is disengaged.
+### Power Push-Button & Dirty-Checked UI Timer
+- `drawPowerButton` & `drawPowerLed`: Tactile metallic circular push-button paired with a recessed ruby-crimson indicator LED (zero orange glow).
+- `PluginEditor::timerCallback()`, `VUMeterComponent::tickBallistics()`, and `LevelMeterComponent::updateLevels()` perform dirty-checking and integer-tenths string caching so idle UI CPU overhead and message-thread allocations remain near zero.
 
 ---
 

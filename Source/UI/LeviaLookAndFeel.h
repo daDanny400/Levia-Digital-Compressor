@@ -100,6 +100,9 @@ namespace LeviaUI
                           juce::ComboBox& box) override;
 
         juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override;
+        juce::Font getComboBoxFont(juce::ComboBox& box) override;
+        juce::Font getLabelFont(juce::Label& label) override;
+        juce::Font getPopupMenuFont() override;
 
         // --- Hardware Drawing Primitives (pure vector + cached shadows) ---
         static void drawSoftCircularShadow(juce::Graphics& g,
@@ -116,8 +119,11 @@ namespace LeviaUI
         static void drawHexSocketScrew(juce::Graphics& g, float cx, float cy, float radius);
         static void drawPowerButton(juce::Graphics& g, float cx, float cy, float radius, bool isOn, bool isHover, bool isDown);
         static void drawPowerLed(juce::Graphics& g, float cx, float cy, float radius, bool isOn);
-        static void drawAmberJewelLamp(juce::Graphics& g, float cx, float cy, float radius, bool isOn);
 
+        /**
+         * Returns the embedded SIL OFL 1.1 geometric Bold (bold=true) or Regular (bold=false) typeface
+         * compiled directly into the plugin binary for consistent typography on every platform.
+         */
         static juce::Font makeHardwareFont(float heightPx, bool bold = true);
 
     private:

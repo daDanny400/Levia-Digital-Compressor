@@ -101,24 +101,6 @@ private:
         LeviaUI::LeviaLookAndFeel& lookAndFeelRef;
     };
 
-    /** Glowing amber glass jewel pilot lamp with chrome bezel (dims smoothly when bypassed). */
-    class JewelLampComponent : public juce::Component
-    {
-    public:
-        JewelLampComponent() { setInterceptsMouseClicks(false, false); }
-        void setPowerOn(bool on) noexcept
-        {
-            if (powerOn != on)
-            {
-                powerOn = on;
-                repaint();
-            }
-        }
-        void paint(juce::Graphics& g) override;
-    private:
-        bool powerOn = true;
-    };
-
     /** Discreet hardware-matched pull tab at the bottom-center rim of the cream faceplate. */
     class DrawerToggleTab : public juce::Button
     {
@@ -154,7 +136,6 @@ private:
     PowerButtonComponent    powerButton;
     AutoGainSwitchComponent autoGainSwitch;
     LeviaUI::VUMeterComponent vuMeter;
-    JewelLampComponent      jewelLamp;
     DrawerToggleTab         drawerTab;
 
     // APVTS Attachments

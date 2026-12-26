@@ -26,8 +26,8 @@ namespace LeviaUI
         void setTargetGrDb(float grDb) noexcept { targetGrDb = std::clamp(grDb, 0.0f, 20.0f); }
         void setPowerOn(bool isOn) noexcept     { powerOn = isOn; }
 
-        /** Advance 2nd-order analog needle physics by dtSec (call from 60 Hz UI timer). */
-        void tickBallistics(float dtSec) noexcept;
+        /** Advance 2nd-order analog needle physics by dtSec; returns true if visual state changed. */
+        bool tickBallistics(float dtSec) noexcept;
 
         /** Immediately snap needle to a value (useful for offline rendering / tests). */
         void snapNeedleToGrDb(float grDb) noexcept;

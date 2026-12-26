@@ -112,5 +112,6 @@ namespace LeviaUI
 
         std::vector<int> filteredPresetIndices;
         bool suppressPresetCallback = false;
+        int  lastAutoGainTenths     = -9999;
     };
 } // namespace LeviaUI

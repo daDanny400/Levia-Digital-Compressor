@@ -1,4 +1,5 @@
 #include "LeviaLookAndFeel.h"
+#include "LeviaFontData.h"
 #include <cmath>
 #include <algorithm>
 #include <mutex>
@@ -96,8 +97,38 @@ namespace LeviaUI
         setColour(juce::TextButton::textColourOnId,   juce::Colours::white);
     }
 
+    namespace
+    {
+        struct FontCache
+        {
+            juce::Typeface::Ptr boldTypeface;
+            juce::Typeface::Ptr regularTypeface;
+
+            FontCache()
+            {
+                // Always load embedded SIL OFL 1.1 geometric Bold & Regular fonts directly from BinaryData
+                // for guaranteed identical cross-platform typography (Windows, macOS, Linux) with zero OS font probing.
+                boldTypeface = juce::Typeface::createSystemTypefaceFor(LeviaFontData::OutfitBold_ttf,
+                                                                       LeviaFontData::OutfitBold_ttfSize);
+                regularTypeface = juce::Typeface::createSystemTypefaceFor(LeviaFontData::OutfitRegular_ttf,
+                                                                          LeviaFontData::OutfitRegular_ttfSize);
+            }
+        };
+
+        const FontCache& getFontCache()
+        {
+            static const FontCache cache;
+            return cache;
+        }
+    } // namespace
+
     juce::Font LeviaLookAndFeel::makeHardwareFont(float heightPx, bool bold)
     {
+        const auto& fc = getFontCache();
+        auto tf = bold ? fc.boldTypeface : fc.regularTypeface;
+        if (tf != nullptr)
+            return juce::Font(juce::FontOptions(tf).withHeight(heightPx));
+
         auto opts = juce::FontOptions(juce::Font::getDefaultSansSerifFontName(), heightPx,
                                       bold ? juce::Font::bold : juce::Font::plain);
         return juce::Font(opts);
@@ -669,7 +700,23 @@ namespace LeviaUI
 
     juce::Font LeviaLookAndFeel::getTextButtonFont(juce::TextButton&, int buttonHeight)
     {
-        return makeHardwareFont(std::clamp(static_cast<float>(buttonHeight) * 0.44f, 9.5f, 12.0f), true);
+        return makeHardwareFont(std::clamp(static_cast<float>(buttonHeight) * 0.44f, 9.5f, 12.0f), false);
+    }
+
+    juce::Font LeviaLookAndFeel::getComboBoxFont(juce::ComboBox& box)
+    {
+        return makeHardwareFont(std::clamp(static_cast<float>(box.getHeight()) * 0.50f, 10.0f, 13.0f), false);
+    }
+
+    juce::Font LeviaLookAndFeel::getLabelFont(juce::Label& label)
+    {
+        const auto cur = label.getFont();
+        return makeHardwareFont(cur.getHeight(), cur.isBold());
+    }
+
+    juce::Font LeviaLookAndFeel::getPopupMenuFont()
+    {
+        return makeHardwareFont(13.0f, false);
     }
 
     void LeviaLookAndFeel::drawComboBox(juce::Graphics& g, int width, int height, bool /*isButtonDown*/,
@@ -801,116 +848,34 @@ namespace LeviaUI
 
     void LeviaLookAndFeel::drawPowerLed(juce::Graphics& g, float cx, float cy, float radius, bool isOn)
     {
-        // Warm ambient light spill onto faceplate when powered ON
+        // Subtle crimson status indicator LED (no orange glow; harmonizes with vintage crimson faceplate accents)
         if (isOn)
         {
-            const float haloR = radius * 3.0f;
-            juce::ColourGradient halo(Palette::amberMid.withAlpha(0.34f), cx, cy,
-                                      Palette::amberMid.withAlpha(0.0f),  cx + haloR, cy, true);
+            const float haloR = radius * 2.4f;
+            juce::ColourGradient halo(Palette::crimsonHighlight.withAlpha(0.28f), cx, cy,
+                                      Palette::crimsonHighlight.withAlpha(0.0f),  cx + haloR, cy, true);
             g.setGradientFill(halo);
             g.fillEllipse(cx - haloR, cy - haloR, haloR * 2.0f, haloR * 2.0f);
         }
 
-        // Tiny recessed bezel ring
+        // Tiny recessed metallic bezel ring
         const float bezelR = radius * 1.25f;
         g.setColour(juce::Colour(0xFF7D776A));
         g.fillEllipse(cx - bezelR, cy - bezelR, bezelR * 2.0f, bezelR * 2.0f);
 
-        // LED dome
+        // Ruby-crimson LED dome when powered ON, muted dark glass when OFF
         if (isOn)
         {
-            juce::ColourGradient ledGrad(Palette::amberHot, cx - radius * 0.25f, cy - radius * 0.25f,
-                                         Palette::amberMid, cx + radius * 0.9f,  cy + radius * 0.9f, true);
+            juce::ColourGradient ledGrad(juce::Colour(0xFFEA5954), cx - radius * 0.25f, cy - radius * 0.25f,
+                                         Palette::crimsonDark,     cx + radius * 0.90f, cy + radius * 0.90f, true);
             g.setGradientFill(ledGrad);
         }
         else
         {
-            juce::ColourGradient ledGrad(juce::Colour(0xFF6B5938), cx - radius * 0.25f, cy - radius * 0.25f,
-                                         juce::Colour(0xFF3A301F), cx + radius * 0.9f,  cy + radius * 0.9f, true);
+            juce::ColourGradient ledGrad(juce::Colour(0xFF4F3E3D), cx - radius * 0.25f, cy - radius * 0.25f,
+                                         juce::Colour(0xFF282020), cx + radius * 0.90f, cy + radius * 0.90f, true);
             g.setGradientFill(ledGrad);
         }
         g.fillEllipse(cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
-    }
-
-    void LeviaLookAndFeel::drawAmberJewelLamp(juce::Graphics& g, float cx, float cy, float radius, bool isOn)
-    {
-        // 1. Ambient warm amber glow cast onto the surrounding cream faceplate when ON
-        if (isOn)
-        {
-            const float haloR = radius * 2.35f;
-            juce::ColourGradient halo(Palette::amberMid.withAlpha(0.24f), cx, cy,
-                                      Palette::amberMid.withAlpha(0.0f),  cx + haloR, cy, true);
-            g.setGradientFill(halo);
-            g.fillEllipse(cx - haloR, cy - haloR, haloR * 2.0f, haloR * 2.0f);
-        }
-
-        // 2. Soft physical shadow beneath chrome pilot bezel
-        drawSoftCircularShadow(g, cx, cy, radius * 1.03f, 0.88f, 1.05f);
-
-        // 3. Machined Polished Chrome Bezel Ring
-        juce::ColourGradient chromeGrad(juce::Colour(0xFFF3F1EC), cx - radius * 0.7f, cy - radius * 0.7f,
-                                        juce::Colour(0xFF47443F), cx + radius * 0.75f, cy + radius * 0.75f, false);
-        chromeGrad.addColour(0.45, juce::Colour(0xFFA9A59D));
-        chromeGrad.addColour(0.70, juce::Colour(0xFFE0DDD5));
-        g.setGradientFill(chromeGrad);
-        g.fillEllipse(cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
-
-        // Recessed inner chrome lip
-        const float innerBezelR = radius * 0.82f;
-        juce::ColourGradient innerLip(juce::Colour(0xFF3A2412), cx - innerBezelR, cy - innerBezelR,
-                                      juce::Colour(0xFFD9C7A3), cx + innerBezelR, cy + innerBezelR, false);
-        g.setGradientFill(innerLip);
-        g.fillEllipse(cx - innerBezelR, cy - innerBezelR, innerBezelR * 2.0f, innerBezelR * 2.0f);
-
-        // 4. Faceted Glowing Amber Glass Jewel Dome (rich incandescent fiery orange-amber)
-        const float jewelR = radius * 0.74f;
-        if (isOn)
-        {
-            juce::ColourGradient jewelGrad(Palette::amberHot,            cx - jewelR * 0.08f, cy - jewelR * 0.06f,
-                                           juce::Colour(0xFF6B2102),     cx + jewelR * 0.96f, cy + jewelR * 0.96f, true);
-            jewelGrad.addColour(0.24, juce::Colour(0xFFFFD863));
-            jewelGrad.addColour(0.55, juce::Colour(0xFFE87E0C));
-            jewelGrad.addColour(0.82, juce::Colour(0xFFB34404));
-            g.setGradientFill(jewelGrad);
-        }
-        else
-        {
-            juce::ColourGradient jewelGrad(juce::Colour(0xFF7B4A16), cx - jewelR * 0.15f, cy - jewelR * 0.15f,
-                                           juce::Colour(0xFF321B06), cx + jewelR * 0.95f, cy + jewelR * 0.95f, true);
-            g.setGradientFill(jewelGrad);
-        }
-        g.fillEllipse(cx - jewelR, cy - jewelR, jewelR * 2.0f, jewelR * 2.0f);
-
-        // Subtle diamond-cut jewel facets inside the glass dome
-        {
-            juce::Graphics::ScopedSaveState ss(g);
-            juce::Path clip;
-            clip.addEllipse(cx - jewelR, cy - jewelR, jewelR * 2.0f, jewelR * 2.0f);
-            g.reduceClipRegion(clip);
-
-            constexpr int kFacets = 12;
-            for (int i = 0; i < kFacets; ++i)
-            {
-                const float a0 = static_cast<float>(i) * juce::MathConstants<float>::twoPi / static_cast<float>(kFacets);
-                const float a1 = a0 + juce::MathConstants<float>::twoPi / static_cast<float>(kFacets);
-                juce::Path facet;
-                facet.startNewSubPath(cx, cy);
-                facet.lineTo(cx + jewelR * std::cos(a0), cy + jewelR * std::sin(a0));
-                facet.lineTo(cx + jewelR * std::cos(a1), cy + jewelR * std::sin(a1));
-                facet.closeSubPath();
-                g.setColour(((i & 1) == 0 ? juce::Colours::white : juce::Colour(0xFF5A1D02))
-                                .withAlpha(isOn ? 0.13f : 0.08f));
-                g.fillPath(facet);
-            }
-
-            // Glass specular dome highlight (top-left light source)
-            const float specR = jewelR * 0.36f;
-            juce::ColourGradient spec(juce::Colours::white.withAlpha(isOn ? 0.72f : 0.34f),
-                                      cx - jewelR * 0.30f, cy - jewelR * 0.32f,
-                                      juce::Colours::white.withAlpha(0.0f),
-                                      cx + jewelR * 0.15f, cy + jewelR * 0.15f, true);
-            g.setGradientFill(spec);
-            g.fillEllipse(cx - jewelR * 0.56f, cy - jewelR * 0.56f, specR * 2.2f, specR * 1.7f);
-        }
     }
 } // namespace LeviaUI

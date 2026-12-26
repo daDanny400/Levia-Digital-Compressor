@@ -17,9 +17,11 @@ namespace LeviaUI
         lampGlow   = powerOn ? 1.0f : 0.0f;
     }
 
-    void VUMeterComponent::tickBallistics(float dtSec) noexcept
+    bool VUMeterComponent::tickBallistics(float dtSec) noexcept
     {
         const float dt = std::clamp(dtSec, 0.001f, 0.05f);
+        const float prevNeedle = needleGrDb;
+        const float prevGlow   = lampGlow;
 
         // Authentic VU mechanical movement: 2nd-order damped oscillator
         // Slightly faster attack response than release, subtle organic inertia
@@ -46,6 +48,18 @@ namespace LeviaUI
         // Smooth filament warm-up / cool-down when Power toggles
         const float targetLamp = powerOn ? 1.0f : 0.0f;
         lampGlow += (targetLamp - lampGlow) * std::min(1.0f, dt * 8.0f);
+
+        if (std::abs(targetGrDb - needleGrDb) < 0.0015f && std::abs(needleVel) < 0.005f)
+        {
+            needleGrDb = targetGrDb;
+            needleVel  = 0.0f;
+        }
+        if (std::abs(targetLamp - lampGlow) < 0.002f)
+            lampGlow = targetLamp;
+
+        return (std::abs(needleGrDb - prevNeedle) > 0.0005f)
+            || (std::abs(lampGlow - prevGlow) > 0.001f)
+            || (cachedPower != powerOn);
     }
 
     float VUMeterComponent::grDbToAngleRad(float grDb) const noexcept

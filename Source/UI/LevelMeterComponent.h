@@ -14,7 +14,7 @@ namespace LeviaUI
     public:
         LevelMeterComponent() { setInterceptsMouseClicks(false, false); }
 
-        void updateLevels(float inDbL, float inDbR, float grDb, float outDbL, float outDbR, float dtSec) noexcept;
+        bool updateLevels(float inDbL, float inDbR, float grDb, float outDbL, float outDbR, float dtSec) noexcept;
         void paint(juce::Graphics& g) override;
 
     private:

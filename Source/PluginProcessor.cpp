@@ -84,13 +84,15 @@ void LeviaCompressorAudioProcessor::prepareToPlay(double sampleRate, int samples
     outputStage.prepare(currentSampleRate);
 
     // Prepare 3 independent TubeStage instances for 1x, 2x, 4x rates
-    tubeStages[0].prepare(currentSampleRate * 1.0);
-    tubeStages[1].prepare(currentSampleRate * 2.0);
-    tubeStages[2].prepare(currentSampleRate * 4.0);
+    tubeStages[0].prepare(currentSampleRate * 1.0, 1);
+    tubeStages[1].prepare(currentSampleRate * 2.0, 2);
+    tubeStages[2].prepare(currentSampleRate * 4.0, 4);
 
     const double initDriveDb = static_cast<double>(pInputControl->load(std::memory_order_relaxed)) * 2.4
                              + static_cast<double>(pTrimDb->load(std::memory_order_relaxed));
     inputGainDbSmoother.prepare(currentSampleRate, 10.0, initDriveDb);
+    lastDriveDb   = initDriveDb;
+    lastDriveGain = LeviaDSP::fastDbToGain(initDriveDb);
 
     feedbackPrevL = 0.0;
     feedbackPrevR = 0.0;
@@ -246,6 +248,31 @@ void LeviaCompressorAudioProcessor::processSubBlock(juce::AudioBuffer<float>& ma
     float* mainL = mainBus.getWritePointer(0, startSample);
     float* mainR = isMono ? mainL : mainBus.getWritePointer(1, startSample);
 
+    // Zero-cost exact unity-gain pass-through when Power is OFF and 10 ms crossfade has settled
+    if (!powerOn && outputStage.isFullyBypassed())
+    {
+        double peakL = 0.0;
+        double peakR = 0.0;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            double sL = static_cast<double>(mainL[i]);
+            double sR = static_cast<double>(mainR[i]);
+            if (!std::isfinite(sL)) { sL = 0.0; mainL[i] = 0.0f; }
+            if (!std::isfinite(sR)) { sR = 0.0; if (!isMono) mainR[i] = 0.0f; }
+            peakL = std::max(peakL, std::abs(sL));
+            peakR = std::max(peakR, std::abs(sR));
+        }
+        const float pkDbL = static_cast<float>(LeviaDSP::fastGainToDb(peakL));
+        const float pkDbR = static_cast<float>(LeviaDSP::fastGainToDb(peakR));
+        meterGrDb.store(0.0f, std::memory_order_relaxed);
+        meterInPeakL.store(pkDbL, std::memory_order_relaxed);
+        meterInPeakR.store(pkDbR, std::memory_order_relaxed);
+        meterOutPeakL.store(pkDbL, std::memory_order_relaxed);
+        meterOutPeakR.store(pkDbR, std::memory_order_relaxed);
+        meterAutoGainDb.store(0.0f, std::memory_order_relaxed);
+        return;
+    }
+
     const float* scL = extScOn ? scBus->getReadPointer(0, startSample) : nullptr;
     const float* scR = extScOn ? ((scBus->getNumChannels() > 1)
                                       ? scBus->getReadPointer(1, startSample)
@@ -260,6 +287,7 @@ void LeviaCompressorAudioProcessor::processSubBlock(juce::AudioBuffer<float>& ma
     double blockInPeakL  = 0.0;
     double blockInPeakR  = 0.0;
     double blockMaxGrDb  = 0.0;
+    const bool isFeedback = (!extScOn && topo == LeviaParams::DetectorTopology::Feedback);
 
     // --- 4. Input Drive + Vari-Mu Detection & Gain Reduction ---
     for (int i = 0; i < numSamples; ++i)
@@ -276,8 +304,14 @@ void LeviaCompressorAudioProcessor::processSubBlock(juce::AudioBuffer<float>& ma
         blockInPeakL = std::max(blockInPeakL, std::abs(inL));
         blockInPeakR = std::max(blockInPeakR, std::abs(inR));
 
-        // Smooth input drive + trim
-        const double driveGain = LeviaDSP::dbToGain(inputGainDbSmoother.getNext());
+        // Smooth input drive + trim (cached linear gain skips exponentiation when settled)
+        const double driveDb = inputGainDbSmoother.getNext();
+        if (std::abs(driveDb - lastDriveDb) > 1.0e-7)
+        {
+            lastDriveDb   = driveDb;
+            lastDriveGain = LeviaDSP::fastDbToGain(driveDb);
+        }
+        const double driveGain = lastDriveGain;
         const double drvL = inL * driveGain;
         const double drvR = inR * driveGain;
 
@@ -293,7 +327,7 @@ void LeviaCompressorAudioProcessor::processSubBlock(juce::AudioBuffer<float>& ma
             detInL = sL * driveGain;
             detInR = sR * driveGain;
         }
-        else if (topo == LeviaParams::DetectorTopology::Feedback)
+        else if (isFeedback)
         {
             detInL = feedbackPrevL;
             detInR = feedbackPrevR;
@@ -306,7 +340,7 @@ void LeviaCompressorAudioProcessor::processSubBlock(juce::AudioBuffer<float>& ma
         grScratch[static_cast<size_t>(i)] = grDb;
         blockMaxGrDb = std::max(blockMaxGrDb, grDb);
 
-        const double grLin = LeviaDSP::dbToGain(-grDb);
+        const double grLin = (grDb <= 1.0e-9) ? 1.0 : LeviaDSP::fastDbToGain(-grDb);
         const double compL = drvL * grLin;
         const double compR = drvR * grLin;
 
@@ -323,19 +357,10 @@ void LeviaCompressorAudioProcessor::processSubBlock(juce::AudioBuffer<float>& ma
         juce::dsp::AudioBlock<double> baseBlock(chPtrs, 2, static_cast<size_t>(numSamples));
         auto osBlock = oversampler.processSamplesUp(baseBlock);
 
-        const int osFactor  = oversampler.getFactor();
-        const int osSamples = static_cast<int>(osBlock.getNumSamples());
-        double*   osL       = osBlock.getChannelPointer(0);
-        double*   osR       = osBlock.getChannelPointer(1);
-        auto&     tube      = tubeStages[osIdx];
-
-        for (int n = 0; n < osSamples; ++n)
-        {
-            const int baseIdx = std::min(n / osFactor, numSamples - 1);
-            const double gr   = grScratch[static_cast<size_t>(baseIdx)];
-            osL[n] = tube.processSample(0, osL[n], gr);
-            osR[n] = tube.processSample(1, osR[n], gr);
-        }
+        const int osFactor = oversampler.getFactor();
+        double*   osL      = osBlock.getChannelPointer(0);
+        double*   osR      = osBlock.getChannelPointer(1);
+        tubeStages[osIdx].processStereoBlock(osL, osR, grScratch.data(), numSamples, osFactor);
 
         oversampler.processSamplesDown(baseBlock);
     }

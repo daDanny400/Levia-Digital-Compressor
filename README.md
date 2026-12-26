@@ -36,7 +36,8 @@ Engineered for musical bus glue, mastering cohesion, and lush tube character —
   - Optional transparent `-0.3 dBFS` Output Safety Limiter and `10 ms` clickless exact unity-gain Power Bypass.
 
 ### Hardware-Faithful Vector UI & Studio Workflow
-- **100% Vector JUCE Rendering** with HiDPI-cached 3-layer directional soft shadows, anisotropic conical brushed aluminum knobs, self-shadowed vintage Bakelite bar-pointer knobs, recessed backlit analog VU meter with 2nd-order spring-damper needle ballistics, and glowing faceted amber jewel lamp.
+- **100% Vector JUCE Rendering** with HiDPI-cached 3-layer directional soft shadows, soft overhead ceiling-light background gradient on both main and expanded faceplates, anisotropic conical brushed metal knobs, self-shadowed vintage Bakelite bar-pointer knobs, recessed backlit analog VU meter with 2nd-order spring-damper needle ballistics, and ruby-crimson power status LED.
+- **Embedded Cross-Platform Geometric Typography (SIL OFL 1.1)**: Embeds `Outfit-Bold.ttf` (bigger/header text) and `Outfit-Regular.ttf` (basic/body text) directly into the plugin binary via `juce_add_binary_data` so every machine renders the exact same crisp geometric typography with zero external or commercial font dependencies.
 - **Aspect-Locked Resizable Window** maintaining razor-sharp vector clarity at any scale.
 - **Collapsible Studio Calibration Bay**: Factory Preset Browser with tag filtering (`Vocal`, `Drum Bus`, `Mix Bus`, `Mastering`, `Bass`, `Parallel Crush`), **A/B Comparison**, **Parameter Undo/Redo**, extended controls, and stereo Input / GR / Output LED bar meters.
 
@@ -46,6 +47,7 @@ Engineered for musical bus glue, mastering cohesion, and lush tube character —
 
 ```text
 LeviaDigitalCompressor/
+├── .github/workflows/build.yml          # GitHub Actions CI: Windows (.vst3/.dll), macOS Universal (.vst3/.component), Linux (.vst3)
 ├── CMakeLists.txt                       # VST3, AU, AAX (optional SDK), VST2 (optional SDK), Standalone + Tests
 ├── README.md
 ├── Docs/
@@ -56,6 +58,7 @@ LeviaDigitalCompressor/
 │   ├── levia_ui_faceplate.png           # Rendered JUCE default hardware faceplate
 │   └── levia_ui_expanded.png            # Rendered JUCE expanded Calibration Bay
 ├── Presets/                             # XML factory presets (Vocal, Drum Bus, Mix Bus, Mastering, Bass, Parallel Crush)
+├── Resources/Fonts/                     # Embedded SIL OFL 1.1 geometric Bold & Regular fonts (Outfit)
 ├── Source/
 │   ├── PluginProcessor.h/.cpp
 │   ├── Parameters/
@@ -103,7 +106,7 @@ See [Docs/BUILD_INSTRUCTIONS.md](Docs/BUILD_INSTRUCTIONS.md) for platform-specif
 
 | Criterion | Target | Verified Measurement |
 | :--- | :--- | :--- |
-| **CPU Load (48 kHz / 2x OS / Stereo)** | `< 5.0%` | **`2.93%`** (`-O1`, no LTO; `< 1.5%` w/ `-O3`+LTO) |
+| **CPU Load (48 kHz / 2x OS / Stereo)** | `< 5.0%` | **`1.53%`** (`-O1`, no LTO; `< 0.8%` w/ `-O3`+LTO) |
 | **Audio-Thread Allocations** | `0` | **`0`** (verified via global `operator new` trap) |
 | **Bypass Unity Gain Accuracy** | Exact unity | **`0.000000`** sample error after `10 ms` ramp |
 | **2x / 4x Anti-Aliasing (13 kHz tone)** | Clean HF | **`-98.9 dBc` (2x) / `-109.4 dBc` (4x)** vs `-18.9 dBc` (1x) |

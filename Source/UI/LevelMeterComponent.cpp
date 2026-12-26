@@ -4,17 +4,22 @@
 
 namespace LeviaUI
 {
-    void LevelMeterComponent::updateLevels(float inDbL, float inDbR, float grDb,
+    bool LevelMeterComponent::updateLevels(float inDbL, float inDbR, float grDb,
                                            float outDbL, float outDbR, float dtSec) noexcept
     {
         const float fall = 32.0f * std::clamp(dtSec, 0.001f, 0.05f);
         const float peakFall = 10.0f * std::clamp(dtSec, 0.001f, 0.05f);
 
+        bool changed = false;
         auto smoothLevel = [&](float& cur, float& pk, float target)
         {
+            const float prevCur = cur;
+            const float prevPk  = pk;
             const float t = std::clamp(target, -60.0f, 3.0f);
             cur = (t > cur) ? t : std::max(t, cur - fall);
             pk  = (t > pk)  ? t : std::max(cur, pk - peakFall);
+            if (std::abs(cur - prevCur) > 0.05f || std::abs(pk - prevPk) > 0.05f)
+                changed = true;
         };
 
         smoothLevel(curInL,  peakInL,  inDbL);
@@ -22,9 +27,14 @@ namespace LeviaUI
         smoothLevel(curOutL, peakOutL, outDbL);
         smoothLevel(curOutR, peakOutR, outDbR);
 
+        const float prevGr = curGr, prevPkGr = peakGr;
         const float g = std::clamp(grDb, 0.0f, 20.0f);
         curGr  = (g > curGr)  ? g : std::max(g, curGr - fall * 0.6f);
         peakGr = (g > peakGr) ? g : std::max(curGr, peakGr - peakFall * 0.4f);
+        if (std::abs(curGr - prevGr) > 0.02f || std::abs(peakGr - prevPkGr) > 0.02f)
+            changed = true;
+
+        return changed;
     }
 
     void LevelMeterComponent::drawBar(juce::Graphics& g, juce::Rectangle<float> area,

@@ -100,14 +100,6 @@ void LeviaCompressorAudioProcessorEditor::AutoGainSwitchComponent::paintButton(
                                     dummy);
 }
 
-void LeviaCompressorAudioProcessorEditor::JewelLampComponent::paint(juce::Graphics& g)
-{
-    const float cx = static_cast<float>(getWidth()) * 0.5f;
-    const float cy = static_cast<float>(getHeight()) * 0.5f;
-    const float r  = std::min(static_cast<float>(getWidth()), static_cast<float>(getHeight())) * 0.26f;
-    LeviaUI::LeviaLookAndFeel::drawAmberJewelLamp(g, cx, cy, r, powerOn);
-}
-
 void LeviaCompressorAudioProcessorEditor::DrawerToggleTab::paintButton(
     juce::Graphics& g, bool isHover, bool isDown)
 {
@@ -124,7 +116,7 @@ void LeviaCompressorAudioProcessorEditor::DrawerToggleTab::paintButton(
     g.setColour(juce::Colour(0xFF9C9587).withAlpha(isHover ? 0.85f : 0.48f));
     g.drawRoundedRectangle(b, b.getHeight() * 0.45f, 0.9f);
 
-    g.setFont(LeviaUI::LeviaLookAndFeel::makeHardwareFont(std::max(8.0f, b.getHeight() * 0.58f), true));
+    g.setFont(LeviaUI::LeviaLookAndFeel::makeHardwareFont(std::max(8.0f, b.getHeight() * 0.58f), false));
     g.setColour(isHover ? LeviaUI::Palette::crimsonBase : LeviaUI::Palette::inkMuted);
     g.drawText(open ? "HIDE CALIBRATION ^" : "CALIBRATION & PRESETS v",
                b, juce::Justification::centred, false);
@@ -229,7 +221,6 @@ LeviaCompressorAudioProcessorEditor::LeviaCompressorAudioProcessorEditor(LeviaCo
     addAndMakeVisible(outputKnob);
     addAndMakeVisible(dryWetKnob);
     addAndMakeVisible(powerButton);
-    addAndMakeVisible(jewelLamp);
 
     // Collapsible Studio Calibration Bay
     extendedOpen = processor.isExtendedPanelOpen();
@@ -243,9 +234,8 @@ LeviaCompressorAudioProcessorEditor::LeviaCompressorAudioProcessorEditor(LeviaCo
     addChildComponent(extendedPanel);
     extendedPanel.setVisible(extendedOpen);
 
-    // Initial power state reflected on lamp and VU backlight
+    // Initial power state reflected on VU backlight
     const bool initPower = apvts.getRawParameterValue(LeviaParams::power)->load() >= 0.5f;
-    jewelLamp.setPowerOn(initPower);
     vuMeter.setPowerOn(initPower);
 
     // Resizable window with locked proportional hardware geometry
@@ -367,7 +357,6 @@ void LeviaCompressorAudioProcessorEditor::parameterChanged(const juce::String& p
         if (parameterID == LeviaParams::power)
         {
             const bool isOn = (newValue >= 0.5f);
-            safeThis->jewelLamp.setPowerOn(isOn);
             safeThis->vuMeter.setPowerOn(isOn);
             safeThis->vuMeter.repaint();
         }
@@ -428,10 +417,8 @@ void LeviaCompressorAudioProcessorEditor::timerCallback()
 
     vuMeter.setPowerOn(powerOn);
     vuMeter.setTargetGrDb(grDb);
-    vuMeter.tickBallistics(dt);
-    vuMeter.repaint();
-
-    jewelLamp.setPowerOn(powerOn);
+    if (vuMeter.tickBallistics(dt))
+        vuMeter.repaint();
 
     if (extendedOpen)
         extendedPanel.tickMeters(dt);
@@ -461,15 +448,35 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
 
     using namespace LeviaUI;
 
-    // --- 1. Warm Cream Vintage Anodized Aluminum Faceplate Base ---
+    // --- 1. Warm Cream Vintage Anodized Aluminum Faceplate with Soft Overhead Ceiling-Light Gradient ---
     {
-        juce::ColourGradient baseGrad(Palette::faceplateTop,    W * 0.5f, 0.0f,
-                                      Palette::faceplateBottom, W * 0.5f, H, false);
-        baseGrad.addColour(0.45, Palette::faceplateMid);
+        // Vertical studio light falloff: brighter top illuminated by ceiling light, gently richer shaded lower edge
+        juce::ColourGradient baseGrad(juce::Colour(0xFFEEE9DF), W * 0.5f, 0.0f,
+                                      juce::Colour(0xFFC8C1B2), W * 0.5f, H, false);
+        baseGrad.addColour(0.38, juce::Colour(0xFFE3DDD1));
+        baseGrad.addColour(0.72, juce::Colour(0xFFD6D0C2));
         g.setGradientFill(baseGrad);
         g.fillRect(0.0f, 0.0f, W, H);
 
-        // Subtle studio lighting horizontal vignette (top-left bright, far edges gently shaded)
+        // Soft overhead ceiling light cone falling from above top-center down across the faceplate
+        juce::ColourGradient ceilingLight(juce::Colour(0xFFFFFDF7).withAlpha(0.30f), W * 0.50f, -H * 0.16f,
+                                          juce::Colours::transparentWhite,           W * 0.50f,  H * 0.90f, true);
+        ceilingLight.addColour(0.45, juce::Colour(0xFFFFFCF3).withAlpha(0.13f));
+        g.setGradientFill(ceilingLight);
+        g.fillRect(0.0f, 0.0f, W, H);
+
+        // Gentle lower-corner ambient shadow falloff away from overhead ceiling fixture
+        juce::ColourGradient botLeftShade(juce::Colour(0xFF5A5448).withAlpha(0.13f), 0.0f, H,
+                                          juce::Colours::transparentBlack,           W * 0.34f, H * 0.45f, true);
+        g.setGradientFill(botLeftShade);
+        g.fillRect(0.0f, 0.0f, W * 0.45f, H);
+
+        juce::ColourGradient botRightShade(juce::Colour(0xFF5A5448).withAlpha(0.14f), W, H,
+                                           juce::Colours::transparentBlack,           W * 0.66f, H * 0.45f, true);
+        g.setGradientFill(botRightShade);
+        g.fillRect(W * 0.55f, 0.0f, W * 0.45f, H);
+
+        // Subtle side-edge rack-ear vignettes
         juce::ColourGradient leftEdge(juce::Colour(0xFF7B766A).withAlpha(0.18f), 0.0f, H * 0.5f,
                                       juce::Colours::transparentBlack,           W * 0.055f, H * 0.5f, false);
         g.setGradientFill(leftEdge);
@@ -479,12 +486,6 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
                                        juce::Colour(0xFF6B665A).withAlpha(0.20f), W, H * 0.5f, false);
         g.setGradientFill(rightEdge);
         g.fillRect(W * 0.93f, 0.0f, W * 0.07f, H);
-
-        // Subtle overhead directional warm highlight (top-left light source)
-        juce::ColourGradient topLight(juce::Colours::white.withAlpha(0.16f), W * 0.28f, 0.0f,
-                                      juce::Colours::white.withAlpha(0.0f),  W * 0.72f, H * 0.85f, true);
-        g.setGradientFill(topLight);
-        g.fillRect(0.0f, 0.0f, W, H);
 
         // Ultra-fine horizontal brushed anodized micro-grain
         for (float y = 1.0f; y < H; y += 2.0f)
@@ -522,10 +523,10 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         LeviaLookAndFeel::drawHexSocketScrew(g, W * 0.9368f, H * 0.9320f, scrR);
     }
 
-    // Shared silkscreen typography sizes (proportional to H for crisp vector scaling)
-    const juce::Font sectionFont = LeviaLookAndFeel::makeHardwareFont(H * 0.043f, true);
-    const juce::Font subFont     = LeviaLookAndFeel::makeHardwareFont(H * 0.036f, true);
-    const juce::Font smallFont   = LeviaLookAndFeel::makeHardwareFont(H * 0.034f, true);
+    // Shared silkscreen typography sizes (embedded geometric Bold for bigger/section labels, Regular for basic/scale labels)
+    const juce::Font sectionFont = LeviaLookAndFeel::makeHardwareFont(H * 0.044f, true);
+    const juce::Font subFont     = LeviaLookAndFeel::makeHardwareFont(H * 0.037f, true);
+    const juce::Font smallFont   = LeviaLookAndFeel::makeHardwareFont(H * 0.035f, false);
 
     // --- 3. Left Labels (TRIM & POWER — clean brushed cream panel between them) ---
     {
@@ -571,7 +572,7 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         const float rMajOut  = H * 0.160f;
         const float rNum     = H * 0.184f;
 
-        g.setFont(LeviaLookAndFeel::makeHardwareFont(H * 0.037f, true));
+        g.setFont(LeviaLookAndFeel::makeHardwareFont(H * 0.037f, false));
         for (int i = 0; i <= 50; ++i)
         {
             const float frac = static_cast<float>(i) / 50.0f;
@@ -667,8 +668,8 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
             }
         }
 
-        // SLOW (upper-left) & FAST (upper-right) markings
-        const juce::Font sfFont = LeviaLookAndFeel::makeHardwareFont(H * 0.031f, true);
+        // SLOW (upper-left) & FAST (upper-right) markings (basic regular weight)
+        const juce::Font sfFont = LeviaLookAndFeel::makeHardwareFont(H * 0.031f, false);
         g.setFont(sfFont);
         g.setColour(Palette::inkDark);
         g.drawText("SLOW", juce::Rectangle<float>(cx - H * 0.195f, cy - H * 0.134f, H * 0.105f, H * 0.042f),
@@ -708,8 +709,8 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         g.setGradientFill(badgeGrad);
         g.fillPath(roundedBadge);
 
-        // White OFF / ON text + two small white indicator dots
-        const juce::Font agFont = LeviaLookAndFeel::makeHardwareFont(H * 0.032f, true);
+        // White OFF / ON text + two small white indicator dots (basic regular weight)
+        const juce::Font agFont = LeviaLookAndFeel::makeHardwareFont(H * 0.032f, false);
         g.setFont(agFont);
         g.setColour(Palette::inkLight);
         g.drawText("OFF", juce::Rectangle<float>(topL, yT, W * 0.035f, yMid - yT), juce::Justification::centred, false);
@@ -798,7 +799,7 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         const float rMajOut  = H * 0.160f;
         const float rNum     = H * 0.184f;
 
-        g.setFont(LeviaLookAndFeel::makeHardwareFont(H * 0.035f, true));
+        g.setFont(LeviaLookAndFeel::makeHardwareFont(H * 0.035f, false));
         for (int i = 0; i <= 50; ++i)
         {
             const float frac = static_cast<float>(i) / 50.0f;
@@ -842,15 +843,15 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
             g.fillEllipse(dx - dotR, dy - dotR, dotR * 2.0f, dotR * 2.0f);
         }
 
-        const juce::Font dwFont = LeviaLookAndFeel::makeHardwareFont(H * 0.032f, true);
+        const juce::Font dwFont = LeviaLookAndFeel::makeHardwareFont(H * 0.032f, false);
         drawTrackedText(g, "DRY", W * 0.872f, H * 0.342f, dwFont, H * 0.001f, Palette::inkDark);
         drawTrackedText(g, "WET", W * 0.910f, H * 0.342f, dwFont, H * 0.001f, Palette::inkDark);
 
-        // Right-side branding: LEVIA (bold company mark) over DIGITAL COMPRESSOR (regular/plain product subtitle)
-        const juce::Font companyFont = LeviaLookAndFeel::makeHardwareFont(H * 0.052f, true);
-        const juce::Font productFont = LeviaLookAndFeel::makeHardwareFont(H * 0.0255f, false);
-        drawTrackedText(g, "LEVIA",              W * 0.9235f, H * 0.484f, companyFont, H * 0.0055f, Palette::inkDark);
-        drawTrackedText(g, "DIGITAL COMPRESSOR", W * 0.9235f, H * 0.530f, productFont, H * 0.0011f, Palette::inkDark.withAlpha(0.88f));
+        // Right-side branding: LEVIA (embedded geometric Bold company wordmark) over DIGITAL COMPRESSOR (Regular product subtitle)
+        const juce::Font companyFont = LeviaLookAndFeel::makeHardwareFont(H * 0.058f, true);
+        const juce::Font productFont = LeviaLookAndFeel::makeHardwareFont(H * 0.0265f, false);
+        drawTrackedText(g, "LEVIA",              W * 0.9235f, H * 0.515f, companyFont, H * 0.0065f, Palette::inkDark);
+        drawTrackedText(g, "DIGITAL COMPRESSOR", W * 0.9235f, H * 0.566f, productFont, H * 0.0012f, Palette::inkDark.withAlpha(0.86f));
     }
 }
 
@@ -875,7 +876,7 @@ void LeviaCompressorAudioProcessorEditor::paint(juce::Graphics& g)
     // Floating value readout badge when hovering or dragging any front-panel knob
     if (readoutVisible && activeReadoutText.isNotEmpty())
     {
-        const juce::Font f = LeviaUI::LeviaLookAndFeel::makeHardwareFont(std::max(10.0f, faceH * 0.034f), true);
+        const juce::Font f = LeviaUI::LeviaLookAndFeel::makeHardwareFont(std::max(10.0f, faceH * 0.034f), false);
         g.setFont(f);
         const float textW = juce::GlyphArrangement::getStringWidth(f, activeReadoutText) + 18.0f;
         const float pillH = std::max(18.0f, faceH * 0.062f);
@@ -922,21 +923,13 @@ void LeviaCompressorAudioProcessorEditor::resized()
         vuMeter.setBounds(cx - vuSz / 2, cy - vuSz / 2, vuSz, vuSz);
     }
 
-    // Power Push Button + adjacent Amber LED
+    // Power Push Button + adjacent Crimson LED
     {
         const int pH = static_cast<int>(std::lround(faceH * 0.132f));
         const int pW = static_cast<int>(std::lround(faceH * 0.215f));
         const int x  = static_cast<int>(std::lround(0.108f * W)) - pH / 2;
         const int cy = static_cast<int>(std::lround(0.800f * faceH));
         powerButton.setBounds(x, cy - pH / 2, pW, pH);
-    }
-
-    // Bottom-Right Amber Jewel Pilot Lamp (generous bounds for warm ambient glow halo!)
-    {
-        const int jSz = static_cast<int>(std::lround(faceH * 0.230f));
-        const int cx  = static_cast<int>(std::lround(0.891f * W));
-        const int cy  = static_cast<int>(std::lround(0.797f * faceH));
-        jewelLamp.setBounds(cx - jSz / 2, cy - jSz / 2, jSz, jSz);
     }
 
     // Discreet bottom-center pull-tab for Calibration Bay & Presets

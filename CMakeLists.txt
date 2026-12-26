@@ -95,6 +95,16 @@ set(LEVIA_PLUGIN_SOURCES
     ${LEVIA_UI_SOURCES}
 )
 
+# --- Embedded Geometric Sans Fonts (Outfit Bold & Regular, SIL OFL 1.1) ---
+juce_add_binary_data(LeviaFontData
+    HEADER_NAME LeviaFontData.h
+    NAMESPACE   LeviaFontData
+    SOURCES
+        Resources/Fonts/Outfit-Bold.ttf
+        Resources/Fonts/Outfit-Regular.ttf
+)
+set_target_properties(LeviaFontData PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # --- Main JUCE Audio Plugin Target ---
 juce_add_plugin(LeviaDigitalCompressor
     COMPANY_NAME                "Levia"
@@ -142,6 +152,7 @@ endif()
 
 target_link_libraries(LeviaDigitalCompressor
     PRIVATE
+        LeviaFontData
         juce::juce_audio_processors
         juce::juce_dsp
         juce::juce_gui_extra
@@ -149,6 +160,13 @@ target_link_libraries(LeviaDigitalCompressor
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags
 )
+
+# High-speed real-time math optimizations while preserving IEEE NaN/Inf detection (std::isfinite)
+if (MSVC)
+    target_compile_options(LeviaDigitalCompressor PRIVATE $<$<CONFIG:Release>:/O2 /Oi /Ot>)
+else()
+    target_compile_options(LeviaDigitalCompressor PRIVATE $<$<CONFIG:Release>:-fno-math-errno -fno-trapping-math>)
+endif()
 
 if (LEVIA_BUILD_STANDALONE)
     target_link_libraries(LeviaDigitalCompressor PRIVATE juce::juce_audio_utils)
