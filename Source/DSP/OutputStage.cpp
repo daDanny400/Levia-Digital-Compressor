@@ -1,0 +1,178 @@
+#include "OutputStage.h"
+#include <cmath>
+#include <algorithm>
+
+namespace LeviaDSP
+{
+    void OutputStage::prepare(double sampleRate) noexcept
+    {
+        sr = std::max(1000.0, sampleRate);
+
+        manualGainDbSmoother.prepare(sr, 10.0, 0.0);
+        autoGainDbSmoother.prepare(sr, 18.0, 0.0);
+        wetMixSmoother.prepare(sr, 10.0, 1.0);
+
+        powerRampStep    = 1.0 / std::max(1.0, 0.010 * sr); // Exact 10 ms clickless crossfade
+        powerRampCurrent = 1.0;
+        powerRampTarget  = 1.0;
+
+        // Slow GR tracker (~280 ms) for smooth, non-pumping adaptive auto-makeup
+        slowGrTrackCoeff = timeConstantToCoeff(0.280, sr);
+
+        // Fast transparent safety limiter (-0.3 dBFS ceiling)
+        limAttackCoeff  = timeConstantToCoeff(0.00005, sr); // 50 us fast peak grab
+        limReleaseCoeff = timeConstantToCoeff(0.045, sr);   // 45 ms clean release
+
+        reset();
+    }
+
+    void OutputStage::reset() noexcept
+    {
+        for (auto& buf : dryDelayBuf)
+            buf.fill(0.0);
+        delayWriteIdx   = 0;
+        slowGrTrackDb   = 0.0;
+        autoGainDbState = 0.0;
+        limGainEnv      = 1.0;
+    }
+
+    void OutputStage::setParameters(double outputAttenDb,
+                                    double manualMakeupDb,
+                                    bool autoGainEnabled,
+                                    double inputDriveTotalDb,
+                                    double staticEstimatedGrDb,
+                                    double dryWetPct,
+                                    bool safetyLimiterEnabled,
+                                    bool powerEnabled,
+                                    double dryDelaySamples) noexcept
+    {
+        autoGainOn    = autoGainEnabled;
+        limiterOn     = safetyLimiterEnabled;
+        driveTotalDb  = clamp(inputDriveTotalDb, -24.0, 36.0);
+        staticEstGrDb = clamp(staticEstimatedGrDb, 0.0, 24.0);
+        dryLatency    = clamp(dryDelaySamples, 0.0, static_cast<double>(kMaxDelayBuffer - 3));
+
+        manualGainDbSmoother.setTarget(clamp(outputAttenDb + manualMakeupDb, -24.0, 30.0));
+        wetMixSmoother.setTarget(clamp(dryWetPct * 0.01, 0.0, 1.0));
+        powerRampTarget = powerEnabled ? 1.0 : 0.0;
+    }
+
+    double OutputStage::readDelayedDry(int ch, double delaySamples) const noexcept
+    {
+        const auto idx = static_cast<size_t>(ch == 0 ? 0 : 1);
+        if (delaySamples <= 1.0e-4)
+            return dryDelayBuf[idx][static_cast<size_t>(delayWriteIdx)];
+
+        const int    dInt  = static_cast<int>(std::floor(delaySamples));
+        const double frac  = delaySamples - static_cast<double>(dInt);
+        const int    idx0  = (delayWriteIdx - dInt + kMaxDelayBuffer) & (kMaxDelayBuffer - 1);
+        const int    idx1  = (idx0 - 1 + kMaxDelayBuffer) & (kMaxDelayBuffer - 1);
+
+        const double s0 = dryDelayBuf[idx][static_cast<size_t>(idx0)];
+        const double s1 = dryDelayBuf[idx][static_cast<size_t>(idx1)];
+        return s0 + frac * (s1 - s0);
+    }
+
+    void OutputStage::applySafetyLimiter(double& L, double& R) noexcept
+    {
+        // -0.3 dBFS ceiling (~0.96605)
+        constexpr double kCeiling = 0.9660508789898134;
+        const double peak = std::max(std::abs(L), std::abs(R));
+
+        double targetGain = 1.0;
+        if (peak > kCeiling)
+            targetGain = kCeiling / peak;
+
+        if (targetGain < limGainEnv)
+            limGainEnv = targetGain + limAttackCoeff * (limGainEnv - targetGain);
+        else
+            limGainEnv = targetGain + limReleaseCoeff * (limGainEnv - targetGain);
+
+        limGainEnv = flushDenormal(clamp(limGainEnv, 0.01, 1.0));
+
+        L *= limGainEnv;
+        R *= limGainEnv;
+
+        // Soft hyperbolic safety backstop only above ceiling (exact unity below kCeiling)
+        auto softCatch = [](double v) noexcept -> double
+        {
+            const double av = std::abs(v);
+            if (av <= kCeiling)
+                return v;
+            constexpr double headroom = 1.0 - kCeiling; // ~0.03395
+            const double excess = (av - kCeiling) / headroom;
+            const double outMag = kCeiling + headroom * std::tanh(excess);
+            return (v >= 0.0) ? outMag : -outMag;
+        };
+
+        L = softCatch(L);
+        R = softCatch(R);
+    }
+
+    void OutputStage::processStereoSample(double dryL, double dryR,
+                                          double wetL, double wetR,
+                                          double currentGrDb,
+                                          double& outL, double& outR) noexcept
+    {
+        // Store dry samples in fixed ring buffer for latency-aligned parallel compression
+        dryDelayBuf[0][static_cast<size_t>(delayWriteIdx)] = dryL;
+        dryDelayBuf[1][static_cast<size_t>(delayWriteIdx)] = dryR;
+
+        const double alignedDryL = readDelayedDry(0, dryLatency);
+        const double alignedDryR = readDelayedDry(1, dryLatency);
+
+        delayWriteIdx = (delayWriteIdx + 1) & (kMaxDelayBuffer - 1);
+
+        // Smooth adaptive GR tracking for Auto Makeup
+        slowGrTrackDb = flushDenormal(currentGrDb + slowGrTrackCoeff * (slowGrTrackDb - currentGrDb));
+
+        // Hybrid Auto Makeup: balances input drive + actual/predicted compression cleanly
+        double targetAutoDb = 0.0;
+        if (autoGainOn)
+        {
+            const double effectiveGrComp = 0.35 * staticEstGrDb + 0.65 * slowGrTrackDb;
+            targetAutoDb = clamp(-driveTotalDb + effectiveGrComp, -24.0, 24.0);
+        }
+
+        autoGainDbSmoother.setTarget(targetAutoDb);
+        autoGainDbState = autoGainDbSmoother.getNext();
+
+        const double manualDb   = manualGainDbSmoother.getNext();
+        const double totalGain  = dbToGain(manualDb + autoGainDbState);
+
+        double procL = wetL * totalGain;
+        double procR = wetR * totalGain;
+
+        // Latency-aligned parallel Dry / Wet mix
+        const double wetAmt = wetMixSmoother.getNext();
+        const double dryAmt = 1.0 - wetAmt;
+        procL = dryAmt * alignedDryL + wetAmt * procL;
+        procR = dryAmt * alignedDryR + wetAmt * procR;
+
+        if (limiterOn)
+            applySafetyLimiter(procL, procR);
+
+        // Clickless 10 ms linear ramp to exact bit-accurate unity bypass
+        if (powerRampCurrent < powerRampTarget)
+            powerRampCurrent = std::min(powerRampTarget, powerRampCurrent + powerRampStep);
+        else if (powerRampCurrent > powerRampTarget)
+            powerRampCurrent = std::max(powerRampTarget, powerRampCurrent - powerRampStep);
+
+        const double active = powerRampCurrent;
+        if (active <= 0.0)
+        {
+            outL = dryL;
+            outR = dryR;
+        }
+        else if (active >= 1.0)
+        {
+            outL = procL;
+            outR = procR;
+        }
+        else
+        {
+            outL = (1.0 - active) * dryL + active * procL;
+            outR = (1.0 - active) * dryR + active * procR;
+        }
+    }
+} // namespace LeviaDSP
