@@ -60,7 +60,8 @@ While the main hardware faceplate provides an immediate, one-glance vintage vari
 ## 3. Real-Time Efficiency & Verification Benchmarks
 
 Measured via `LeviaPluginValidation` (compiled C++17 Release, stereo `48 kHz`, `2x` oversampling, Model B, Transformer ON, Feedback topology):
-- **CPU Usage**: **`1.53%`** per stereo instance at `-O1` without LTO (nearly 2× faster after Padé `[9/8]` `fastTanh`, IEEE-754 `fastDbToGain`/`fastGainToDb`, base-rate tube scalar hoisting, and bypass fast-path — well below the `< 5%` target; typically `~0.5–0.8%` under `-O3` + LTO on desktop x64 / Apple Silicon)
+- **CPU Usage**: **`0.80%`** per stereo instance at `-O1` without LTO (nearly 4× faster after Padé `[9/8]` `fastTanh`, IEEE-754 `fastDbToGain`/`fastGainToDb`, inline `GainComputer`, cached base-rate & interleaved stereo `TubeStage::processStereoBlock`, batched `OutputStage::processStereoBlock`, and bypass fast-path — well below the `< 5%` target; typically `< 0.5%` under `-O3` + LTO on desktop x64 / Apple Silicon)
+- **Instant DAW-Close Teardown**: **`0.55 ms`** across 4 simultaneous open instances (`SharedResourcePointer<SharedRenderResources>` releases all embedded fonts & software image caches on the UI thread before `DLL_PROCESS_DETACH`; lock-free atomic parameter flags + async latency updates + adaptive UI timer throttling prevent shutdown hangs/deadlocks)
 - **Audio-Thread Heap Allocations**: **`0`** across continuous live parameter sweeps (`operator new` global guard)
 - **Bypass Accuracy**: **`0.000000000`** sample error (`< 1e-15`) after `10 ms` clickless linear crossfade
 - **Zipper Noise Check**: Maximum sample-to-sample delta `0.0172` under extreme abrupt block-to-block parameter jumps

@@ -253,8 +253,8 @@ int main()
         check(cpuPct < 5.0, "CPU usage < 5% per instance at 48 kHz / 2x oversampling");
     }
 
-    // 7. Editor Lifecycle Test (Create, Resize, Toggle Extended Panel, Destroy without Leaks)
-    std::cout << "\n[7] Editor Lifecycle & Resize Verification:\n";
+    // 7. Multi-Instance Editor & Processor Lifecycle / Fast DAW-Close Teardown Verification
+    std::cout << "\n[7] Editor Lifecycle, Resize & Fast DAW-Close Teardown:\n";
     {
         std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
         check(ed != nullptr, "Editor instantiated successfully");
@@ -262,10 +262,37 @@ int main()
         {
             leviaEd->setSize(1344, 468);
             leviaEd->setExtendedPanelOpen(true);
+            auto snap = leviaEd->createComponentSnapshot(leviaEd->getLocalBounds());
+            check(snap.isValid(), "Rendered full expanded editor snapshot cleanly");
             leviaEd->setExtendedPanelOpen(false);
         }
         ed.reset();
-        check(true, "Editor resize, extended bay toggle, and clean destruction succeeded");
+
+        // Simulate closing a DAW session with 4 active plugin instances + open editors
+        std::vector<std::unique_ptr<LeviaCompressorAudioProcessor>> procs;
+        std::vector<std::unique_ptr<juce::AudioProcessorEditor>> eds;
+        for (int i = 0; i < 4; ++i)
+        {
+            auto p = std::make_unique<LeviaCompressorAudioProcessor>();
+            p->prepareToPlay(48000.0, 256);
+            auto e = std::unique_ptr<juce::AudioProcessorEditor>(p->createEditor());
+            if (auto* le = dynamic_cast<LeviaCompressorAudioProcessorEditor*>(e.get()))
+            {
+                le->setExtendedPanelOpen((i & 1) != 0);
+                (void) le->createComponentSnapshot(le->getLocalBounds());
+            }
+            eds.push_back(std::move(e));
+            procs.push_back(std::move(p));
+        }
+
+        const auto tClose0 = std::chrono::steady_clock::now();
+        eds.clear();
+        procs.clear();
+        const auto tClose1 = std::chrono::steady_clock::now();
+        const double closeMs = std::chrono::duration<double, std::milli>(tClose1 - tClose0).count();
+        std::cout << std::fixed << std::setprecision(2)
+                  << "    4-instance editor + processor teardown completed in " << closeMs << " ms\n";
+        check(closeMs < 250.0, "Multi-instance DAW-close teardown completes rapidly without stall/deadlock");
     }
 
     std::cout << "\nSummary: " << (gFailures == 0 ? "ALL VALIDATION CHECKS PASSED" : (std::to_string(gFailures) + " FAILURES")) << "\n";
