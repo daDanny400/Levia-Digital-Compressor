@@ -21,7 +21,7 @@ jobs:
   # ============================================================================
   build-windows:
     name: Windows x64 (VST3 / Standalone)
-    runs-on: windows-latest
+    runs-on: windows-2022
     defaults:
       run:
         shell: pwsh
