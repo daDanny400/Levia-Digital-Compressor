@@ -93,12 +93,12 @@ namespace LeviaDSP
         R *= limGainEnv;
 
         // Soft hyperbolic safety backstop only above ceiling (exact unity below kCeiling)
-        auto softCatch = [](double v) noexcept -> double
+        auto softCatch = [kCeiling](double v) noexcept -> double
         {
             const double av = std::abs(v);
             if (av <= kCeiling)
                 return v;
-            constexpr double headroom = 1.0 - kCeiling; // ~0.03395
+            const double headroom = 1.0 - kCeiling; // ~0.03395
             const double excess = (av - kCeiling) / headroom;
             const double outMag = kCeiling + headroom * fastTanh(excess);
             return (v >= 0.0) ? outMag : -outMag;
