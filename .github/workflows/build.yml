@@ -1,0 +1,325 @@
+name: Build Levia Digital Compressor
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  JUCE_TAG: '8.0.9'
+  BUILD_TYPE: 'Release'
+
+jobs:
+  # ============================================================================
+  # 1. Windows x64 — VST3 (.vst3) + Standalone (.exe) [+ optional VST2 .dll]
+  # ============================================================================
+  build-windows:
+    name: Windows x64 (VST3 / Standalone)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect CMake project root
+        id: paths
+        run: |
+          if (Test-Path "CMakeLists.txt") {
+            "src_dir=." | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } elseif (Test-Path "LeviaDigitalCompressor/CMakeLists.txt") {
+            "src_dir=LeviaDigitalCompressor" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            Write-Error "Could not locate CMakeLists.txt"
+            exit 1
+          }
+
+      - name: Cache JUCE ${{ env.JUCE_TAG }}
+        id: cache-juce
+        uses: actions/cache@v4
+        with:
+          path: juce-src
+          key: juce-${{ env.JUCE_TAG }}-windows
+
+      - name: Clone JUCE ${{ env.JUCE_TAG }}
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch ${{ env.JUCE_TAG }} https://github.com/juce-framework/JUCE.git juce-src
+
+      - name: Configure CMake (Visual Studio 2022 x64)
+        run: |
+          $jucePath = (Resolve-Path "juce-src").Path
+          $cmakeArgs = @(
+            "-S", "${{ steps.paths.outputs.src_dir }}",
+            "-B", "build",
+            "-G", "Visual Studio 17 2022",
+            "-A", "x64",
+            "-DJUCE_SOURCE_DIR=$jucePath",
+            "-DLEVIA_BUILD_STANDALONE=ON",
+            "-DLEVIA_BUILD_TESTS=ON",
+            "-DLEVIA_ENABLE_LTO=ON"
+          )
+          # Optional: if VST2_SDK_PATH secret/env is provided, also builds legacy VST2 (.dll)
+          if ($env:VST2_SDK_PATH -and (Test-Path $env:VST2_SDK_PATH)) {
+            $cmakeArgs += "-DVST2_SDK_PATH=$env:VST2_SDK_PATH"
+          }
+          cmake @cmakeArgs
+
+      - name: Build VST3, Standalone & Tests (Release)
+        run: |
+          cmake --build build --config Release --parallel
+
+      - name: Run DSP & Strictness-10 Validation Tests
+        run: |
+          ctest --test-dir build -C Release --output-on-failure
+
+      - name: Stage Windows release package
+        run: |
+          $srcDir   = "${{ steps.paths.outputs.src_dir }}"
+          $artDir   = "build/LeviaDigitalCompressor_artefacts/Release"
+          $stageDir = "dist/LeviaDigitalCompressor-Windows-x64"
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+
+          # Copy VST3 bundle (drop into C:\Program Files\Common Files\VST3\)
+          Copy-Item -Recurse -Force "$artDir/VST3/Levia Digital Compressor.vst3" "$stageDir/"
+
+          # Copy Standalone executable
+          if (Test-Path "$artDir/Standalone/Levia Digital Compressor.exe") {
+            Copy-Item -Force "$artDir/Standalone/Levia Digital Compressor.exe" "$stageDir/"
+          }
+
+          # Copy legacy VST2 .dll if VST2_SDK_PATH was supplied
+          if (Test-Path "$artDir/VST/Levia Digital Compressor.dll") {
+            Copy-Item -Force "$artDir/VST/Levia Digital Compressor.dll" "$stageDir/"
+          }
+
+          # Include factory XML presets and README
+          if (Test-Path "$srcDir/Presets") {
+            Copy-Item -Recurse -Force "$srcDir/Presets" "$stageDir/Presets"
+          }
+          if (Test-Path "$srcDir/README.md") {
+            Copy-Item -Force "$srcDir/README.md" "$stageDir/"
+          }
+
+          Compress-Archive -Path "$stageDir/*" -DestinationPath "dist/LeviaDigitalCompressor-Windows-x64.zip" -Force
+          Get-ChildItem -Recurse $stageDir
+
+      - name: Upload Windows VST3 / Standalone artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeviaDigitalCompressor-Windows-x64
+          path: dist/LeviaDigitalCompressor-Windows-x64.zip
+          retention-days: 30
+
+  # ============================================================================
+  # 2. macOS Universal (arm64 + x86_64) — VST3 (.vst3), AU (.component), Standalone
+  # ============================================================================
+  build-macos:
+    name: macOS Universal (VST3 / AU / Standalone)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect CMake project root
+        id: paths
+        run: |
+          if [ -f "CMakeLists.txt" ]; then
+            echo "src_dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f "LeviaDigitalCompressor/CMakeLists.txt" ]; then
+            echo "src_dir=LeviaDigitalCompressor" >> "$GITHUB_OUTPUT"
+          else
+            echo "Could not locate CMakeLists.txt" >&2
+            exit 1
+          fi
+
+      - name: Cache JUCE ${{ env.JUCE_TAG }}
+        id: cache-juce
+        uses: actions/cache@v4
+        with:
+          path: juce-src
+          key: juce-${{ env.JUCE_TAG }}-macos
+
+      - name: Clone JUCE ${{ env.JUCE_TAG }}
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch ${{ env.JUCE_TAG }} https://github.com/juce-framework/JUCE.git juce-src
+
+      - name: Configure CMake (macOS Universal arm64 + x86_64)
+        run: |
+          JUCE_ABS="$(cd juce-src && pwd)"
+          EXTRA_ARGS=()
+          if [ -n "${VST2_SDK_PATH:-}" ] && [ -d "${VST2_SDK_PATH}" ]; then
+            EXTRA_ARGS+=("-DVST2_SDK_PATH=${VST2_SDK_PATH}")
+          fi
+          cmake -S "${{ steps.paths.outputs.src_dir }}" -B build -G Xcode \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DJUCE_SOURCE_DIR="$JUCE_ABS" \
+            -DLEVIA_BUILD_STANDALONE=ON \
+            -DLEVIA_BUILD_TESTS=ON \
+            -DLEVIA_ENABLE_LTO=ON \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Build Universal VST3, AU, Standalone & Tests (Release)
+        run: |
+          cmake --build build --config Release --parallel
+
+      - name: Verify Universal binary slices (arm64 + x86_64)
+        run: |
+          lipo -info "build/LeviaDigitalCompressor_artefacts/Release/VST3/Levia Digital Compressor.vst3/Contents/MacOS/Levia Digital Compressor"
+          lipo -info "build/LeviaDigitalCompressor_artefacts/Release/AU/Levia Digital Compressor.component/Contents/MacOS/Levia Digital Compressor"
+
+      - name: Run DSP & Strictness-10 Validation Tests
+        run: |
+          ctest --test-dir build -C Release --output-on-failure
+
+      - name: Stage macOS release package
+        run: |
+          SRC_DIR="${{ steps.paths.outputs.src_dir }}"
+          ART_DIR="build/LeviaDigitalCompressor_artefacts/Release"
+          STAGE_DIR="dist/LeviaDigitalCompressor-macOS-Universal"
+          mkdir -p "$STAGE_DIR"
+
+          cp -R "$ART_DIR/VST3/Levia Digital Compressor.vst3" "$STAGE_DIR/"
+          cp -R "$ART_DIR/AU/Levia Digital Compressor.component" "$STAGE_DIR/"
+          if [ -d "$ART_DIR/Standalone/Levia Digital Compressor.app" ]; then
+            cp -R "$ART_DIR/Standalone/Levia Digital Compressor.app" "$STAGE_DIR/"
+          fi
+          if [ -d "$ART_DIR/VST/Levia Digital Compressor.vst" ]; then
+            cp -R "$ART_DIR/VST/Levia Digital Compressor.vst" "$STAGE_DIR/"
+          fi
+          [ -d "$SRC_DIR/Presets" ] && cp -R "$SRC_DIR/Presets" "$STAGE_DIR/Presets"
+          [ -f "$SRC_DIR/README.md" ] && cp "$SRC_DIR/README.md" "$STAGE_DIR/"
+
+          (cd dist && zip -qry "LeviaDigitalCompressor-macOS-Universal.zip" "LeviaDigitalCompressor-macOS-Universal")
+
+      - name: Upload macOS Universal VST3 / AU artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeviaDigitalCompressor-macOS-Universal
+          path: dist/LeviaDigitalCompressor-macOS-Universal.zip
+          retention-days: 30
+
+  # ============================================================================
+  # 3. Linux x64 — VST3 (.vst3) + Headless DSP & Validation Tests
+  # ============================================================================
+  build-linux:
+    name: Linux x64 (VST3)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect CMake project root
+        id: paths
+        run: |
+          if [ -f "CMakeLists.txt" ]; then
+            echo "src_dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f "LeviaDigitalCompressor/CMakeLists.txt" ]; then
+            echo "src_dir=LeviaDigitalCompressor" >> "$GITHUB_OUTPUT"
+          else
+            echo "Could not locate CMakeLists.txt" >&2
+            exit 1
+          fi
+
+      - name: Install Linux JUCE build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libfreetype6-dev \
+            libfontconfig1-dev \
+            libx11-dev \
+            libxext-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxcomposite-dev \
+            libasound2-dev
+
+      - name: Cache JUCE ${{ env.JUCE_TAG }}
+        id: cache-juce
+        uses: actions/cache@v4
+        with:
+          path: juce-src
+          key: juce-${{ env.JUCE_TAG }}-linux
+
+      - name: Clone JUCE ${{ env.JUCE_TAG }}
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch ${{ env.JUCE_TAG }} https://github.com/juce-framework/JUCE.git juce-src
+
+      - name: Configure CMake (Linux Release)
+        run: |
+          JUCE_ABS="$(cd juce-src && pwd)"
+          cmake -S "${{ steps.paths.outputs.src_dir }}" -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DJUCE_SOURCE_DIR="$JUCE_ABS" \
+            -DLEVIA_BUILD_STANDALONE=OFF \
+            -DLEVIA_BUILD_TESTS=ON \
+            -DLEVIA_ENABLE_LTO=ON
+
+      - name: Build VST3 & Tests
+        run: |
+          cmake --build build --parallel
+
+      - name: Run DSP & Strictness-10 Validation Tests
+        run: |
+          ctest --test-dir build --output-on-failure
+
+      - name: Stage Linux release package
+        run: |
+          SRC_DIR="${{ steps.paths.outputs.src_dir }}"
+          ART_DIR="build/LeviaDigitalCompressor_artefacts/Release"
+          STAGE_DIR="dist/LeviaDigitalCompressor-Linux-x64"
+          mkdir -p "$STAGE_DIR"
+
+          cp -R "$ART_DIR/VST3/Levia Digital Compressor.vst3" "$STAGE_DIR/"
+          [ -d "$SRC_DIR/Presets" ] && cp -R "$SRC_DIR/Presets" "$STAGE_DIR/Presets"
+          [ -f "$SRC_DIR/README.md" ] && cp "$SRC_DIR/README.md" "$STAGE_DIR/"
+
+          tar -czf "dist/LeviaDigitalCompressor-Linux-x64.tar.gz" -C dist "LeviaDigitalCompressor-Linux-x64"
+
+      - name: Upload Linux VST3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeviaDigitalCompressor-Linux-x64
+          path: dist/LeviaDigitalCompressor-Linux-x64.tar.gz
+          retention-days: 30
+
+  # ============================================================================
+  # 4. Publish GitHub Release automatically when pushing a version tag (e.g. v1.0.0)
+  # ============================================================================
+  release:
+    name: Publish GitHub Release
+    needs: [ build-windows, build-macos, build-linux ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Publish Release with Plugin Archives
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-artifacts/LeviaDigitalCompressor-Windows-x64/LeviaDigitalCompressor-Windows-x64.zip
+            release-artifacts/LeviaDigitalCompressor-macOS-Universal/LeviaDigitalCompressor-macOS-Universal.zip
+            release-artifacts/LeviaDigitalCompressor-Linux-x64/LeviaDigitalCompressor-Linux-x64.tar.gz
