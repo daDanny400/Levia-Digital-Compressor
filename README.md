@@ -4,11 +4,11 @@
 
 Engineered for musical bus glue, mastering cohesion, and lush tube character — transparent below 2 dB GR, warm and "expensive" at 3–6 dB GR, and richly saturated when pushed past 8 dB GR.
 
-![Levia Digital Compressor Hardware Faceplate](docs/levia_ui_faceplate.png)
+![Levia Digital Compressor Hardware Faceplate](Docs/levia_ui_faceplate.png)
 
 *Expanded Studio Calibration Bay (Presets with tags, A/B, Undo/Redo, Extended Vari-Mu Controls, Stereo I/O/GR Metering):*
 
-![Levia Digital Compressor Expanded Calibration Bay](docs/levia_ui_expanded.png)
+![Levia Digital Compressor Expanded Calibration Bay](Docs/levia_ui_expanded.png)
 
 ---
 
