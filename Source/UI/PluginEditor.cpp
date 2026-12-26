@@ -518,7 +518,7 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         LeviaLookAndFeel::drawHexSocketScrew(g, W * 0.9368f, H * 0.9320f, scrR);
     }
 
-    // Shared silkscreen typography sizes (embedded geometric SemiBold for bigger/section labels, Light for basic/scale labels)
+    // Shared silkscreen typography sizes (embedded geometric Bold for bigger/section labels, Regular for basic/scale labels)
     const juce::Font sectionFont = LeviaLookAndFeel::makeHardwareFont(H * 0.044f, true);
     const juce::Font subFont     = LeviaLookAndFeel::makeHardwareFont(H * 0.037f, true);
     const juce::Font smallFont   = LeviaLookAndFeel::makeHardwareFont(H * 0.035f, false);
@@ -702,15 +702,19 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
 
         const juce::Path roundedBadge = badge.createPathWithRoundedCorners(H * 0.012f);
 
-        // Subtle recessed plate bevel & fill
-        juce::ColourGradient badgeGrad(Palette::crimsonHighlight, cx, yT,
-                                       Palette::crimsonDark,      cx, yBot, false);
+        // Deep Gaussian cast shadow beneath the raised AUTOGAIN crimson badge
+        LeviaLookAndFeel::drawSoftPathShadow(g, roundedBadge, 0.96f, std::max(3.5f, H * 0.012f),
+                                             H * 0.003f, H * 0.011f);
+
+        // Rich moody low-key crimson plate fill
+        juce::ColourGradient badgeGrad(juce::Colour(0xFF7C2A28), cx, yT,
+                                       juce::Colour(0xFF330C0B), cx, yBot, false);
         g.setGradientFill(badgeGrad);
         g.fillPath(roundedBadge);
 
-        // Crisp high-corner studio light reflection on the upper corners of the AUTOGAIN crimson badge
+        // Restrained crisp high-corner glint on the upper corners of the AUTOGAIN crimson badge
         LeviaLookAndFeel::drawHighCornerReflection(g, juce::Rectangle<float>(topL, yT, topR - topL, yMid - yT),
-                                                   H * 0.012f, 0.36f, true);
+                                                   H * 0.012f, 0.24f, true);
 
         // White OFF / ON text + two small white indicator dots (basic regular weight)
         const juce::Font agFont = LeviaLookAndFeel::makeHardwareFont(H * 0.032f, false);
@@ -777,26 +781,26 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         const juce::Rectangle<float> plate(W * 0.705f, H * 0.290f, W * 0.149f, H * 0.412f);
         const float cr = H * 0.022f;
 
-        // True Gaussian-blurred soft shadow beneath crimson escutcheon plate (zero hard stepped drop shadow)
-        LeviaLookAndFeel::drawSoftRoundedRectShadow(g, plate, cr, 0.74f, std::max(4.0f, H * 0.015f),
-                                                    H * 0.0015f, H * 0.0085f);
+        // Deep heavy 3-layer Gaussian shadow beneath the raised crimson escutcheon plate
+        LeviaLookAndFeel::drawSoftRoundedRectShadow(g, plate, cr, 1.0f, std::max(5.0f, H * 0.022f),
+                                                    H * 0.0045f, H * 0.017f);
 
-        // Smooth radial overhead ceiling-lit satin crimson plate (rich deep burgundy in lower corners)
-        juce::ColourGradient plateGrad(juce::Colour(0xFF913432), plate.getCentreX(), plate.getY() - plate.getHeight() * 0.12f,
-                                       juce::Colour(0xFF471413), plate.getCentreX(), plate.getBottom() + plate.getHeight() * 0.22f, true);
-        plateGrad.addColour(0.45, Palette::crimsonBase);
-        plateGrad.addColour(0.82, Palette::crimsonDark);
+        // Low-key moody satin crimson plate (subdued highlights, deep dark oxblood lower flanks)
+        juce::ColourGradient plateGrad(juce::Colour(0xFF7B2A28), plate.getCentreX(), plate.getY() - plate.getHeight() * 0.10f,
+                                       juce::Colour(0xFF2B0908), plate.getCentreX(), plate.getBottom() + plate.getHeight() * 0.20f, true);
+        plateGrad.addColour(0.45, juce::Colour(0xFF5D1D1B));
+        plateGrad.addColour(0.84, juce::Colour(0xFF390F0E));
         g.setGradientFill(plateGrad);
         g.fillRoundedRectangle(plate, cr);
 
-        // Subtle overhead rolled chamfer rim
-        juce::ColourGradient plateRim(juce::Colours::white.withAlpha(0.18f), plate.getCentreX(), plate.getY(),
-                                      juce::Colours::black.withAlpha(0.32f), plate.getCentreX(), plate.getBottom(), false);
+        // Subtle rolled chamfer rim with darker lower undercut
+        juce::ColourGradient plateRim(juce::Colours::white.withAlpha(0.14f), plate.getCentreX(), plate.getY(),
+                                      juce::Colours::black.withAlpha(0.58f), plate.getCentreX(), plate.getBottom(), false);
         g.setGradientFill(plateRim);
-        g.drawRoundedRectangle(plate.reduced(0.5f), cr, 0.90f);
+        g.drawRoundedRectangle(plate.reduced(0.5f), cr, 1.0f);
 
-        // Crisp lacquered-metal high-corner studio light reflections on the upper corners of the OUTPUT crimson plate
-        LeviaLookAndFeel::drawHighCornerReflection(g, plate, cr, 0.40f, true);
+        // Restrained crisp high-corner glints on the upper corners of the OUTPUT crimson plate
+        LeviaLookAndFeel::drawHighCornerReflection(g, plate, cr, 0.26f, true);
 
         // White Radial Scale (-10..0, 4 minor sub-ticks per integer, clean margin inside plate)
         const float startDeg = -144.0f;
@@ -854,7 +858,7 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         drawTrackedText(g, "DRY", W * 0.872f, H * 0.342f, dwFont, H * 0.001f, Palette::inkDark);
         drawTrackedText(g, "WET", W * 0.910f, H * 0.342f, dwFont, H * 0.001f, Palette::inkDark);
 
-        // Right-side branding: LEVIA (embedded geometric SemiBold company wordmark) over DIGITAL COMPRESSOR (Light product subtitle)
+        // Right-side branding: LEVIA (embedded geometric Bold company wordmark) over DIGITAL COMPRESSOR (Regular product subtitle)
         const juce::Font companyFont = LeviaLookAndFeel::makeHardwareFont(H * 0.058f, true);
         const juce::Font productFont = LeviaLookAndFeel::makeHardwareFont(H * 0.0265f, false);
         drawTrackedText(g, "LEVIA",              W * 0.9235f, H * 0.515f, companyFont, H * 0.0065f, Palette::inkDark);
@@ -922,9 +926,9 @@ void LeviaCompressorAudioProcessorEditor::resized()
     placeKnob(outputKnob,     0.7795f, 0.500f, 0.122f);
     placeKnob(dryWetKnob,     0.891f,  0.258f, 0.052f);
 
-    // Center Analog VU Meter (crimson ring radius = 0.305 * H -> generous 0.785 * H bounds for unclipped shadow)
+    // Center Analog VU Meter (crimson ring radius = 0.306 * H -> generous 0.845 * H bounds for deep unclipped shadow)
     {
-        const int vuSz = static_cast<int>(std::lround(faceH * 0.785f));
+        const int vuSz = static_cast<int>(std::lround(faceH * 0.845f));
         const int cx   = static_cast<int>(std::lround(0.500f * W));
         const int cy   = static_cast<int>(std::lround(0.500f * faceH));
         vuMeter.setBounds(cx - vuSz / 2, cy - vuSz / 2, vuSz, vuSz);

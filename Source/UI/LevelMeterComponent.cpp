@@ -93,17 +93,22 @@ namespace LeviaUI
     {
         auto b = getLocalBounds().toFloat().reduced(2.0f);
 
-        // Recessed dark hardware meter well with subtle crimson pinstripe accent
-        juce::ColourGradient wellGrad(juce::Colour(0xFF1E1C19), b.getX(), b.getY(),
-                                      juce::Colour(0xFF282522), b.getX(), b.getBottom(), false);
+        // Deeply recessed dark hardware meter well with crimson pinstripe accent
+        juce::ColourGradient wellGrad(juce::Colour(0xFF0E0D0C), b.getX(), b.getY(),
+                                      juce::Colour(0xFF1E1C19), b.getX(), b.getBottom(), false);
         g.setGradientFill(wellGrad);
         g.fillRoundedRectangle(b, 5.0f);
 
-        g.setColour(Palette::crimsonDarkHi.withAlpha(0.85f));
+        juce::ColourGradient cavityTop(juce::Colours::black.withAlpha(0.80f), b.getX(), b.getY(),
+                                       juce::Colours::transparentBlack, b.getX(), b.getY() + 14.0f, false);
+        g.setGradientFill(cavityTop);
+        g.fillRoundedRectangle(b.reduced(1.0f), 4.5f);
+
+        g.setColour(Palette::crimsonDarkHi.withAlpha(0.82f));
         g.drawRoundedRectangle(b, 5.0f, 1.3f);
 
-        // Crisp subtle high-corner specular reflection on the meter frame bezel
-        LeviaLookAndFeel::drawHighCornerReflection(g, b, 5.0f, 0.30f, true);
+        // Restrained high-corner specular reflection on the meter frame bezel
+        LeviaLookAndFeel::drawHighCornerReflection(g, b, 5.0f, 0.18f, true);
 
         auto inner = b.reduced(6.0f, 4.0f);
         const float lblH = 13.0f;

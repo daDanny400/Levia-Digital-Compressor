@@ -14,34 +14,38 @@ This document explains how **Levia Digital Compressor** recreates the vintage ha
 
 ---
 
-## 2. Unified Overhead Studio Softbox Lighting & Unclipped Gaussian Shadows
+## 2. Low-Key Mastering-Room Lighting & Deep 3-Layer Unclipped Shadows
 
-Every surface gradient, cast shadow, specular rim, and inner recess obeys a single unified overhead studio ceiling softbox mounted above center:
+Every surface gradient, cast shadow, specular rim, and recessed cavity is tuned for a dimly lit mastering-room feel (low ambient glare, strong tactile 3D relief):
 
-### Three-Tier Cached Quintic-Feathered Circular Shadows (`LeviaLookAndFeel::getOrCreateShadowStamp`)
-Every elevated knob, switch, push-button, and meter bezel casts a physically plausible **3-layer soft shadow** pre-blurred via 3-pass separable box blur (converging tightly to a true Gaussian kernel) and cached at physical device DPI (`g.getInternalContext().getPhysicalPixelScaleFactor()`):
-1. **Contact Ambient Occlusion** (alpha `~0.57`): deep dark grounding contact shadow directly beneath each knob skirt.
-2. **Directional Umbra** (alpha `~0.41`): rich overhead-cast shadow beneath the lower rim conveying physical height.
-3. **Diffused Penumbra** (alpha `~0.25`): smooth wrap-around studio softbox falloff.
-4. **Quintic Circular Radial Window (`maxExtentFactor`)**: Every shadow stamp is sized strictly inside its component bounds (`1.54 × r` for rotary knobs, `1.24 × R` for the VU meter) and smoothly tapered via a $C^2$ quintic radial window to exact `0.00` alpha before the stamp edge — completely eliminating any square component bounding-box shadow clipping.
+### Deep Three-Tier Cached Circular Shadows (`LeviaLookAndFeel::getOrCreateShadowStamp`)
+Every elevated knob, switch, push-button, and meter bezel casts a heavy **3-layer Gaussian shadow** pre-blurred via 3-pass separable box blur and cached at physical device DPI (`g.getInternalContext().getPhysicalPixelScaleFactor()`):
+1. **Pitch-Dark Contact Ambient Occlusion** (alpha `~0.95`): anchors each knob skirt deeply into the faceplate.
+2. **Heavy Directional Umbra** (alpha `~0.81`): bold downward/lower-right cast shadow conveying tall machined knob height.
+3. **Smoky Diffused Penumbra** (alpha `~0.58`): smooth wide falloff into the chassis surface.
+4. **Unstrangled Quintic Circular Radial Window (`maxExtentFactor`)**: Sized cleanly inside component bounds (`1.60 × r` on rotary knobs, `1.36 × R` on the VU meter with `0.845 × faceH` bounds), with the quintic taper starting safely past the hardware rim (`rFadeStart ≥ 1.06 × r`) and reaching exact `0.00` alpha before the stamp edge — delivering full physical shadow darkness with zero square clipping boxes.
 
-### True Gaussian Escutcheon & Housing Shadows (`drawSoftRoundedRectShadow` & `drawSoftPathShadow`)
-- The `OUTPUT ATTENUATOR` crimson plate, the darkened `SC HPF / MAKEUP` crimson plate, and the VU meter's matte black Bakelite fan housing all cast two-tier (wide penumbra + tight contact AO) 3-pass Gaussian shadows directly into their HiDPI static caches (**0.00 ms per frame** during playback).
+### Deep Three-Tier Escutcheon & Housing Shadows (`drawSoftRoundedRectShadow` & `drawSoftPathShadow`)
+- The `OUTPUT ATTENUATOR` crimson plate, the `AUTOGAIN` crimson badge, the darkened `SC HPF / MAKEUP` crimson plate, and the VU meter's matte black Bakelite fan housing all cast 3-layer (wide penumbra + heavy directional umbra + tight contact AO) 3-pass Gaussian shadows directly into their HiDPI static caches (**0.00 ms per frame** during playback).
+- All image shadow blits wrap `g.setOpacity(...)` in a `ScopedSaveState` so Windows JUCE 8 Direct2D `.vst3`, macOS CoreGraphics, and Linux Software render identical full-strength shadows.
+
+### Two-Tier 3D Knob & Cavity Relief
+- Every machined silver, dark gunmetal, and satin-ivory rotary knob casts a cap-to-skirt drop shadow onto its lower collar, pairs subdued low-key top shading with deep underside dome shadows, and uses recessed dark cavities for the VU dial brow, ComboBox wells, `IN / GR / OUT` LED meter frame, and hex screw counterbores.
 
 ### Preventing JUCE Child-Component Hit-Test Overlap
-- Visual knob radius occupies `0.31 × boundsWidth` (`HardwareKnob` / `DarkHardwareKnob`), leaving generous transparent padding for unclipped soft shadows while `hitTest()` restricts pointer hits to a crisp circular radius (`0.36 × boundsWidth`).
+- Visual knob radius occupies `0.31 × boundsWidth` (`HardwareKnob` / `DarkHardwareKnob`), leaving generous transparent padding for unclipped deep shadows while `hitTest()` restricts pointer hits to a crisp circular radius (`0.36 × boundsWidth`).
 
 ---
 
 ## 3. Material & Surface Rendering Techniques
 
-### Physically-Based $C^\infty$ Studio Softbox Lighting & Brushed Anodized Metal (`LeviaLookAndFeel::renderBrushedMetalLighting`)
-- Computed directly into the HiDPI-cached `juce::Image` (`cachedFaceplate` & `cachedBg`) once on startup/resize (**0.00 ms per frame** during playback).
-- Completely eliminates cuboidal lighting facets, edge creases, flat horizontal shadow bands, and 8-bit color banding via:
-  1. **True Physical Aspect-Ratio Coordinate Space**: Both main faceplate and lower Calibration Bay evaluate lighting in isotropic pixel units referenced to main faceplate height (`H_ref = W / 2.8718`), producing sweeping, natural elliptical overhead ceiling contours from top-center all the way into the dark corners with zero vertical side-edge seams or rectangular perimeter bevels.
-  2. **Unified Overhead Dome + Smooth Elliptical Radial Vignette**: Continuous $(1 + k r^2)^{-1.38}$ softbox falloff paired with a broad overhead specular bloom and $C^\infty$ elliptical radial vignette deepens the outer/lower dark spots cleanly (`~124..241` luminance on vintage brushed cream; `~19..71` luminance on dark smoked-pewter bay) with seamless midtone blending.
+### Low-Key $C^\infty$ Mastering-Room Lighting & Brushed Anodized Metal (`LeviaLookAndFeel::renderBrushedMetalLighting`)
+- Computed directly into the HiDPI-cached `juce::Image` (`cachedFaceplate` & `cachedBg`, `juce::SoftwareImageType`) once on startup/resize (**0.00 ms per frame** during playback).
+- Completely eliminates cuboidal lighting facets, bright floodlit glare, edge creases, and 8-bit color banding via:
+  1. **True Physical Aspect-Ratio Coordinate Space**: Both main faceplate and lower Calibration Bay evaluate lighting in isotropic pixel units referenced to main faceplate height (`H_ref = W / 2.8718`), producing smooth, sweeping elliptical gradients with zero vertical side-edge seams or rectangular perimeter bevels.
+  2. **Subdued Ambient Falloff + Deep Vignette**: Continuous $(1 + k r^2)^{-1.38}$ lighting with minimal overhead specular sheen (`spec ≈ 2.8–3.4`) and smooth $C^\infty$ elliptical vignette (`0.22–0.24`) keeps highs subdued and dark spots deep (`~104..197` on vintage pewter-cream; `~12.5..49` on smoked dark gunmetal).
   3. **Non-Harmonic Fine Brushed Grain & Triangular-PDF Dithering**: Ultra-fine horizontal anodized grain modulated by non-harmonic frequencies plus `±0.85 LSB` triangular-PDF dithering guarantees silky, band-free tonal gradients at every zoom level.
-  4. **Feathery Overhang Cast AO**: The lower Calibration Bay receives a gentle exponential ambient-occlusion shadow directly beneath the upper chassis lip.
+  4. **Deep Chassis Overhang Cast AO**: The lower Calibration Bay receives a strong exponential ambient-occlusion shadow (`0.52`) beneath the overhanging upper faceplate lip.
 
 ### Embedded Cross-Platform Typography (SIL OFL 1.1)
 - `LeviaLookAndFeel::makeHardwareFont()` loads `juce::Typeface::Ptr` instances exclusively from embedded binary font data (`Resources/Fonts/Outfit-SemiBold.ttf` and `Outfit-Light.ttf` compiled via `juce_add_binary_data` and managed inside `SharedResourcePointer<SharedRenderResources>`). No commercial or system-installed fonts are imported or probed, guaranteeing identical refined rendering on Windows, macOS, and Linux and clean teardown on DAW exit.
@@ -74,5 +78,5 @@ Every elevated knob, switch, push-button, and meter bezel casts a physically pla
 
 Both views below were generated directly by compiling and running the actual JUCE C++ `LeviaCompressorAudioProcessorEditor` through `Tests/RenderUIPreview.cpp`:
 
-- **Default Hardware Faceplate (`1344 × 468`)**: `Docs/levia_ui_faceplate.png`
-- **Expanded Studio Calibration Bay (`1120 × 591`, 4.5 dB active GR)**: `Docs/levia_ui_expanded.png`
+- **Default Hardware Faceplate (`1344 × 468`)**: `docs/levia_ui_faceplate.png`
+- **Expanded Studio Calibration Bay (`1120 × 591`, 4.5 dB active GR)**: `docs/levia_ui_expanded.png`

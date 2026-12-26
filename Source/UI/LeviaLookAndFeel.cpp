@@ -207,59 +207,60 @@ namespace LeviaUI
         const juce::SoftwareImageType swType;
         juce::Image stamp(juce::Image::ARGB, size, size, true, swType);
 
-        // Layer 3: Wide diffused penumbra cast softly downward from overhead studio ceiling softbox
+        // Layer 3: Wide deep moody penumbra cast strongly downward/lower-right in low-key studio lighting
         {
             juce::Image penumbra(juce::Image::ARGB, size, size, true, swType);
             juce::Graphics pg(penumbra);
-            pg.setColour(juce::Colour::fromRGBA(14, 11, 9, 64));
-            const float ox   = std::min(availPad * 0.14f, r * 0.045f * hs);
-            const float oy   = std::min(availPad * 0.34f, r * 0.19f * hs);
-            const float pRad = r * 1.01f;
+            pg.setColour(juce::Colour::fromRGBA(6, 5, 4, 148));
+            const float ox   = std::min(availPad * 0.19f, r * 0.085f * hs);
+            const float oy   = std::min(availPad * 0.44f, r * 0.275f * hs);
+            const float pRad = r * 1.025f;
             pg.fillEllipse(cx - pRad + ox, cy - pRad + oy, pRad * 2.0f, pRad * 2.0f);
-            const int blurR = std::max(1, static_cast<int>(std::min(availPad * 0.24f, r * 0.16f * hs)));
-            blurAlphaImage(penumbra, blurR, 14, 11, 9);
+            const int blurR = std::max(1, static_cast<int>(std::min(availPad * 0.28f, r * 0.195f * hs)));
+            blurAlphaImage(penumbra, blurR, 6, 5, 4);
 
             juce::Graphics sg(stamp);
             sg.drawImageAt(penumbra, 0, 0);
         }
 
-        // Layer 2: Rich medium directional umbra deepening the shadowed underside
+        // Layer 2: Heavy sculptural directional umbra giving strong physical extrusion height
         {
             juce::Image umbra(juce::Image::ARGB, size, size, true, swType);
             juce::Graphics ug(umbra);
-            ug.setColour(juce::Colour::fromRGBA(12, 10, 8, 104));
-            const float ox = std::min(availPad * 0.08f, r * 0.025f * hs);
-            const float oy = std::min(availPad * 0.22f, r * 0.115f * hs);
-            ug.fillEllipse(cx - r * 0.995f + ox, cy - r * 0.995f + oy, r * 1.99f, r * 1.99f);
-            const int blurR = std::max(1, static_cast<int>(std::min(availPad * 0.15f, r * 0.09f * hs)));
-            blurAlphaImage(umbra, blurR, 12, 10, 8);
+            ug.setColour(juce::Colour::fromRGBA(5, 4, 3, 206));
+            const float ox = std::min(availPad * 0.12f, r * 0.052f * hs);
+            const float oy = std::min(availPad * 0.29f, r * 0.170f * hs);
+            ug.fillEllipse(cx - r * 1.005f + ox, cy - r * 1.005f + oy, r * 2.01f, r * 2.01f);
+            const int blurR = std::max(1, static_cast<int>(std::min(availPad * 0.16f, r * 0.105f * hs)));
+            blurAlphaImage(umbra, blurR, 5, 4, 3);
 
             juce::Graphics sg(stamp);
             sg.drawImageAt(umbra, 0, 0);
         }
 
-        // Layer 1: Deep tight contact ambient occlusion grounding the hardware cleanly to the faceplate
+        // Layer 1: Pitch-dark contact ambient occlusion seam anchoring the hardware deeply into the faceplate
         {
             juce::Image ao(juce::Image::ARGB, size, size, true, swType);
             juce::Graphics ag(ao);
-            ag.setColour(juce::Colour::fromRGBA(9, 7, 6, 146));
-            const float ox = r * 0.010f * hs;
-            const float oy = std::min(availPad * 0.09f, r * 0.042f * hs);
-            ag.fillEllipse(cx - r * 0.99f + ox, cy - r * 0.99f + oy, r * 1.98f, r * 1.98f);
-            blurAlphaImage(ao, std::max(1, static_cast<int>(std::min(availPad * 0.08f, r * 0.042f))), 9, 7, 6);
+            ag.setColour(juce::Colour::fromRGBA(4, 3, 2, 242));
+            const float ox = std::min(availPad * 0.05f, r * 0.022f * hs);
+            const float oy = std::min(availPad * 0.13f, r * 0.068f * hs);
+            ag.fillEllipse(cx - r * 1.00f + ox, cy - r * 1.00f + oy, r * 2.00f, r * 2.00f);
+            blurAlphaImage(ao, std::max(1, static_cast<int>(std::min(availPad * 0.09f, r * 0.048f))), 4, 3, 2);
 
             juce::Graphics sg(stamp);
             sg.drawImageAt(ao, 0, 0);
         }
 
-        // Smooth quintic circular radial feather guaranteeing exact zero alpha well before square stamp border
+        // Smooth quintic circular radial feather starting well outside the hardware rim so shadow depth is never strangled
         {
             juce::Image::BitmapData sd(stamp, juce::Image::BitmapData::readWrite);
-            const int pixStride    = sd.pixelStride;
-            const float rFadeStart = static_cast<float>(halfSize) * 0.72f;
-            const float rFadeEnd   = static_cast<float>(halfSize) * 0.96f;
+            const int pixStride     = sd.pixelStride;
+            const float rFadeStart  = std::min(static_cast<float>(halfSize) * 0.88f,
+                                               std::max(r * 1.06f, static_cast<float>(halfSize) * 0.80f));
+            const float rFadeEnd    = static_cast<float>(halfSize) * 0.985f;
             const float rFadeStart2 = rFadeStart * rFadeStart;
-            const float invSpan    = 1.0f / std::max(1.0f, rFadeEnd - rFadeStart);
+            const float invSpan     = 1.0f / std::max(1.0f, rFadeEnd - rFadeStart);
 
             for (int y = 0; y < size; ++y)
             {
@@ -343,13 +344,14 @@ namespace LeviaUI
 
                 const float lobe = 0.5f + 0.5f * std::cos(2.0f * (mid - kLightAngle));
                 const float dir  = 0.5f + 0.5f * std::cos(mid - kLightAngle);
+                // Low-key moody brushed aluminum (subdued highlights, deep dark shadow troughs)
                 const float lum  = darkMetal
-                    ? std::clamp(0.15f + 0.25f * std::pow(lobe, 1.35f) + 0.11f * dir, 0.11f, 0.53f)
-                    : std::clamp(0.45f + 0.37f * std::pow(lobe, 1.35f) + 0.15f * dir, 0.38f, 0.97f);
+                    ? std::clamp(0.10f + 0.21f * std::pow(lobe, 1.45f) + 0.09f * dir, 0.07f, 0.42f)
+                    : std::clamp(0.32f + 0.34f * std::pow(lobe, 1.45f) + 0.14f * dir, 0.24f, 0.82f);
 
-                const uint8_t rCh = static_cast<uint8_t>(std::clamp(lum * 252.0f, 0.0f, 255.0f));
-                const uint8_t gCh = static_cast<uint8_t>(std::clamp(lum * 248.0f, 0.0f, 255.0f));
-                const uint8_t bCh = static_cast<uint8_t>(std::clamp(lum * 240.0f, 0.0f, 255.0f));
+                const uint8_t rCh = static_cast<uint8_t>(std::clamp(lum * 250.0f, 0.0f, 255.0f));
+                const uint8_t gCh = static_cast<uint8_t>(std::clamp(lum * 245.0f, 0.0f, 255.0f));
+                const uint8_t bCh = static_cast<uint8_t>(std::clamp(lum * 236.0f, 0.0f, 255.0f));
 
                 juce::Path wedge;
                 wedge.startNewSubPath(cx, cy);
@@ -361,11 +363,17 @@ namespace LeviaUI
                 g.fillPath(wedge);
             }
 
-            // Smooth overhead radial dome shading with richer darker lower edge
-            juce::ColourGradient dome(juce::Colours::white.withAlpha(darkMetal ? 0.15f : 0.20f), cx - radius * 0.08f, cy - radius * 0.40f,
-                                      juce::Colours::black.withAlpha(darkMetal ? 0.34f : 0.22f), cx + radius * 0.10f, cy + radius * 1.15f, true);
-            dome.addColour(0.55, juce::Colours::transparentBlack);
+            // Deep low-key dome shading: restrained top light, heavy darker lower flank
+            juce::ColourGradient dome(juce::Colours::white.withAlpha(darkMetal ? 0.07f : 0.09f), cx - radius * 0.10f, cy - radius * 0.45f,
+                                      juce::Colours::black.withAlpha(darkMetal ? 0.56f : 0.46f), cx + radius * 0.14f, cy + radius * 1.05f, true);
+            dome.addColour(0.45, juce::Colours::transparentBlack);
             g.setGradientFill(dome);
+            g.fillEllipse(cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
+
+            // Extra directional lower crescent shadow for bold cylindrical depth
+            juce::ColourGradient underShade(juce::Colours::transparentBlack, cx - radius * 0.15f, cy - radius * 0.10f,
+                                            juce::Colours::black.withAlpha(darkMetal ? 0.42f : 0.30f), cx + radius * 0.18f, cy + radius * 1.02f, false);
+            g.setGradientFill(underShade);
             g.fillEllipse(cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
 
             // Fine concentric lathe micro-grooves
@@ -375,33 +383,33 @@ namespace LeviaUI
                 for (float gr = step * 1.5f; gr < radius * 0.96f; gr += step)
                 {
                     const float alpha = ((static_cast<int>(gr * 3.0f) & 1) == 0)
-                                            ? (darkMetal ? 0.060f : 0.042f)
-                                            : (darkMetal ? 0.036f : 0.025f);
+                                            ? (darkMetal ? 0.070f : 0.052f)
+                                            : (darkMetal ? 0.032f : 0.022f);
                     g.setColour(((static_cast<int>(gr * 2.0f) & 1) == 0 ? juce::Colours::black : juce::Colours::white)
                                     .withAlpha(alpha));
                     g.drawEllipse(cx - gr, cy - gr, gr * 2.0f, gr * 2.0f, 0.65f);
                 }
             }
 
-            // Smooth overhead-lit machined metallic rim highlight
-            juce::ColourGradient rimGrad(juce::Colours::white.withAlpha(darkMetal ? 0.40f : 0.84f), cx - radius * 0.15f, cy - radius,
-                                         juce::Colour(darkMetal ? 0xFF141312 : 0xFF474541).withAlpha(0.86f), cx + radius * 0.15f, cy + radius, false);
+            // Machined metallic rim bevel (subtle highlight on top, deep undercut shadow at bottom)
+            juce::ColourGradient rimGrad(juce::Colours::white.withAlpha(darkMetal ? 0.28f : 0.56f), cx - radius * 0.18f, cy - radius,
+                                         juce::Colour(darkMetal ? 0xFF0A0908 : 0xFF282623).withAlpha(0.92f), cx + radius * 0.18f, cy + radius, false);
             g.setGradientFill(rimGrad);
             g.drawEllipse(cx - radius + 0.9f, cy - radius + 0.9f,
                           (radius - 0.9f) * 2.0f, (radius - 0.9f) * 2.0f,
                           std::max(1.1f, radius * 0.055f));
 
-            // Crisp studio light reflection arc along the high chamfered rim (~10:30 - 12:30)
+            // Restrained crisp studio light reflection arc along the high chamfered rim (~10:30 - 12:30)
             juce::Path highGlint;
             const float glintR = radius - std::max(1.1f, radius * 0.035f);
             highGlint.addCentredArc(cx, cy, glintR, glintR, 0.0f,
-                                    juce::degreesToRadians(-52.0f), juce::degreesToRadians(18.0f), true);
-            juce::ColourGradient glintGrad(juce::Colour(0xFFFFFCF5).withAlpha(darkMetal ? 0.50f : 0.82f),
-                                           cx - glintR * 0.30f, cy - glintR * 0.92f,
+                                    juce::degreesToRadians(-52.0f), juce::degreesToRadians(14.0f), true);
+            juce::ColourGradient glintGrad(juce::Colour(0xFFFFFCF5).withAlpha(darkMetal ? 0.34f : 0.58f),
+                                           cx - glintR * 0.32f, cy - glintR * 0.90f,
                                            juce::Colours::transparentWhite,
-                                           cx + glintR * 0.55f, cy - glintR * 0.25f, true);
+                                           cx + glintR * 0.48f, cy - glintR * 0.28f, true);
             g.setGradientFill(glintGrad);
-            g.strokePath(highGlint, juce::PathStrokeType(std::max(1.0f, radius * 0.038f),
+            g.strokePath(highGlint, juce::PathStrokeType(std::max(1.0f, radius * 0.036f),
                                                          juce::PathStrokeType::curved,
                                                          juce::PathStrokeType::rounded));
         }
@@ -486,20 +494,21 @@ namespace LeviaUI
         const float domeMin  = std::pow(1.0f / (1.0f + kFalloff * (exEdge * exEdge + eyBot * eyBot)), 1.38f);
         const float invRange = 1.0f / std::max(0.001f, domeMax - domeMin);
 
-        // Rich, silky studio ceiling lighting with deeper velvety dark corners on both cream & dark faceplates
-        const float loR = darkFaceplate ?  21.0f : 138.0f;
-        const float loG = darkFaceplate ?  19.5f : 132.0f;
-        const float loB = darkFaceplate ?  17.5f : 121.0f;
+        // Low-key dimly-lit mastering room lighting: subdued non-floodlit highs & deep velvety dark spots
+        const float loR = darkFaceplate ?  12.5f : 104.0f;
+        const float loG = darkFaceplate ?  11.5f :  99.0f;
+        const float loB = darkFaceplate ?  10.5f :  90.0f;
 
-        const float hiR = darkFaceplate ?  68.0f : 235.0f;
-        const float hiG = darkFaceplate ?  64.5f : 231.0f;
-        const float hiB = darkFaceplate ?  59.0f : 221.0f;
+        const float hiR = darkFaceplate ?  49.0f : 197.0f;
+        const float hiG = darkFaceplate ?  46.5f : 192.0f;
+        const float hiB = darkFaceplate ?  43.0f : 182.0f;
 
-        const float specR = darkFaceplate ? 11.5f : 12.5f;
-        const float specG = darkFaceplate ? 10.8f : 12.0f;
-        const float specB = darkFaceplate ?  9.5f : 10.5f;
+        // Restrained ambient sheen (eliminates bright overhead floodlight feel)
+        const float specR = darkFaceplate ? 2.8f : 3.4f;
+        const float specG = darkFaceplate ? 2.6f : 3.2f;
+        const float specB = darkFaceplate ? 2.2f : 2.7f;
 
-        const float grainAmp = darkFaceplate ? 1.35f : 1.30f;
+        const float grainAmp = darkFaceplate ? 1.45f : 1.35f;
 
         for (int y = 0; y < H; ++y)
         {
@@ -517,7 +526,7 @@ namespace LeviaUI
             if (isLowerDrawer)
             {
                 const float yPx = static_cast<float>(y);
-                seamAO = 1.0f - 0.28f * std::exp(-yPx / std::max(7.0f, static_cast<float>(H) * 0.080f));
+                seamAO = 1.0f - 0.52f * std::exp(-yPx / std::max(10.0f, static_cast<float>(H) * 0.115f));
             }
 
             const float gBase = rowGrain[static_cast<size_t>(y)];
@@ -535,10 +544,10 @@ namespace LeviaUI
                 const float r2   = colEx2[static_cast<size_t>(x)] + ey2;
                 const float dome = std::pow(1.0f / (1.0f + kFalloff * r2), 1.38f);
                 const float L    = std::clamp((dome - domeMin) * invRange, 0.0f, 1.0f);
-                const float Ls   = std::pow(L, 0.92f);
+                const float Ls   = std::pow(L, 1.08f);
 
                 const float vr2 = colVigX2[static_cast<size_t>(x)] + vy2;
-                const float vig = (1.0f - (darkFaceplate ? 0.17f : 0.15f) * (1.0f - std::exp(-0.85f * vr2))) * seamAO;
+                const float vig = (1.0f - (darkFaceplate ? 0.24f : 0.22f) * (1.0f - std::exp(-0.92f * vr2))) * seamAO;
 
                 const float spec = colSpecX[static_cast<size_t>(x)] * specY;
 
@@ -596,34 +605,50 @@ namespace LeviaUI
         if (rect.isEmpty() || intensity <= 0.001f)
             return;
 
-        const float pad = std::ceil(blurRadius * 2.8f + std::max(std::abs(offsetX), std::abs(offsetY)) + 4.0f);
+        const float pad = std::ceil(blurRadius * 3.2f + std::max(std::abs(offsetX), std::abs(offsetY)) * 1.4f + 6.0f);
         const int imgW  = std::max(4, static_cast<int>(std::ceil(rect.getWidth()  + pad * 2.0f)));
         const int imgH  = std::max(4, static_cast<int>(std::ceil(rect.getHeight() + pad * 2.0f)));
 
         const juce::SoftwareImageType swType;
+        // Layer 3: Wide smoky penumbra
+        juce::Image penImg(juce::Image::ARGB, imgW, imgH, true, swType);
+        {
+            juce::Graphics pg(penImg);
+            const uint8_t a = static_cast<uint8_t>(std::clamp(static_cast<int>(intensity * 168.0f), 0, 255));
+            pg.setColour(juce::Colour::fromRGBA(6, 5, 4, a));
+            pg.fillRoundedRectangle(pad + offsetX * 1.35f, pad + offsetY * 1.45f, rect.getWidth(), rect.getHeight(), cornerRadius);
+        }
+        blurAlphaImage(penImg, std::max(1, static_cast<int>(std::lround(blurRadius * 1.45f))), 6, 5, 4);
+
+        // Layer 2: Deep directional umbra
         juce::Image shImg(juce::Image::ARGB, imgW, imgH, true, swType);
         {
             juce::Graphics sg(shImg);
-            const uint8_t a = static_cast<uint8_t>(std::clamp(static_cast<int>(intensity * 190.0f), 0, 255));
-            sg.setColour(juce::Colour::fromRGBA(14, 10, 8, a));
-            sg.fillRoundedRectangle(pad + offsetX, pad + offsetY, rect.getWidth(), rect.getHeight(), cornerRadius);
+            const uint8_t a = static_cast<uint8_t>(std::clamp(static_cast<int>(intensity * 228.0f), 0, 255));
+            sg.setColour(juce::Colour::fromRGBA(5, 4, 3, a));
+            sg.fillRoundedRectangle(pad + offsetX * 0.85f, pad + offsetY * 0.90f, rect.getWidth(), rect.getHeight(), cornerRadius);
         }
-        blurAlphaImage(shImg, std::max(1, static_cast<int>(std::lround(blurRadius))), 14, 10, 8);
+        blurAlphaImage(shImg, std::max(1, static_cast<int>(std::lround(blurRadius * 0.80f))), 5, 4, 3);
 
+        // Layer 1: Tight dark contact AO seam
         juce::Image aoImg(juce::Image::ARGB, imgW, imgH, true, swType);
         {
             juce::Graphics ag(aoImg);
-            const uint8_t a = static_cast<uint8_t>(std::clamp(static_cast<int>(intensity * 145.0f), 0, 255));
-            ag.setColour(juce::Colour::fromRGBA(10, 7, 6, a));
+            const uint8_t a = static_cast<uint8_t>(std::clamp(static_cast<int>(intensity * 238.0f), 0, 255));
+            ag.setColour(juce::Colour::fromRGBA(4, 3, 2, a));
             ag.fillRoundedRectangle(pad + offsetX * 0.25f, pad + offsetY * 0.35f,
                                     rect.getWidth(), rect.getHeight(), cornerRadius);
         }
-        blurAlphaImage(aoImg, std::max(1, static_cast<int>(std::lround(blurRadius * 0.35f))), 10, 7, 6);
+        blurAlphaImage(aoImg, std::max(1, static_cast<int>(std::lround(blurRadius * 0.30f))), 4, 3, 2);
 
         const juce::Rectangle<float> dest(rect.getX() - pad, rect.getY() - pad,
                                           static_cast<float>(imgW), static_cast<float>(imgH));
-        g.drawImage(shImg, dest, juce::RectanglePlacement::stretchToFit);
-        g.drawImage(aoImg, dest, juce::RectanglePlacement::stretchToFit);
+        // Explicitly force opacity = 1.0f so Direct2D/CoreGraphics never inherit prior stroke/colour alpha
+        juce::Graphics::ScopedSaveState ss(g);
+        g.setOpacity(1.0f);
+        g.drawImage(penImg, dest, juce::RectanglePlacement::stretchToFit);
+        g.drawImage(shImg,  dest, juce::RectanglePlacement::stretchToFit);
+        g.drawImage(aoImg,  dest, juce::RectanglePlacement::stretchToFit);
     }
 
     void LeviaLookAndFeel::drawSoftPathShadow(juce::Graphics& g,
@@ -637,7 +662,7 @@ namespace LeviaUI
         if (bounds.isEmpty() || intensity <= 0.001f)
             return;
 
-        const float pad = std::ceil(blurRadius * 2.8f + std::max(std::abs(offsetX), std::abs(offsetY)) + 4.0f);
+        const float pad = std::ceil(blurRadius * 3.2f + std::max(std::abs(offsetX), std::abs(offsetY)) * 1.4f + 6.0f);
         const int imgW  = std::max(4, static_cast<int>(std::ceil(bounds.getWidth()  + pad * 2.0f)));
         const int imgH  = std::max(4, static_cast<int>(std::ceil(bounds.getHeight() + pad * 2.0f)));
 
@@ -645,32 +670,49 @@ namespace LeviaUI
         const float ty = pad - bounds.getY();
 
         const juce::SoftwareImageType swType;
+        // Layer 3: Wide smoky penumbra
+        juce::Image penImg(juce::Image::ARGB, imgW, imgH, true, swType);
+        {
+            juce::Graphics pg(penImg);
+            juce::Path shifted = path;
+            shifted.applyTransform(juce::AffineTransform::translation(tx + offsetX * 1.35f, ty + offsetY * 1.45f));
+            const uint8_t a = static_cast<uint8_t>(std::clamp(static_cast<int>(intensity * 168.0f), 0, 255));
+            pg.setColour(juce::Colour::fromRGBA(6, 4, 3, a));
+            pg.fillPath(shifted);
+        }
+        blurAlphaImage(penImg, std::max(1, static_cast<int>(std::lround(blurRadius * 1.45f))), 6, 4, 3);
+
+        // Layer 2: Heavy directional umbra
         juce::Image shImg(juce::Image::ARGB, imgW, imgH, true, swType);
         {
             juce::Graphics sg(shImg);
             juce::Path shifted = path;
-            shifted.applyTransform(juce::AffineTransform::translation(tx + offsetX, ty + offsetY));
-            const uint8_t a = static_cast<uint8_t>(std::clamp(static_cast<int>(intensity * 185.0f), 0, 255));
-            sg.setColour(juce::Colour::fromRGBA(12, 8, 7, a));
+            shifted.applyTransform(juce::AffineTransform::translation(tx + offsetX * 0.85f, ty + offsetY * 0.90f));
+            const uint8_t a = static_cast<uint8_t>(std::clamp(static_cast<int>(intensity * 228.0f), 0, 255));
+            sg.setColour(juce::Colour::fromRGBA(5, 3, 2, a));
             sg.fillPath(shifted);
         }
-        blurAlphaImage(shImg, std::max(1, static_cast<int>(std::lround(blurRadius))), 12, 8, 7);
+        blurAlphaImage(shImg, std::max(1, static_cast<int>(std::lround(blurRadius * 0.80f))), 5, 3, 2);
 
+        // Layer 1: Tight dark contact AO
         juce::Image aoImg(juce::Image::ARGB, imgW, imgH, true, swType);
         {
             juce::Graphics ag(aoImg);
             juce::Path shifted = path;
             shifted.applyTransform(juce::AffineTransform::translation(tx + offsetX * 0.28f, ty + offsetY * 0.35f));
-            const uint8_t a = static_cast<uint8_t>(std::clamp(static_cast<int>(intensity * 150.0f), 0, 255));
-            ag.setColour(juce::Colour::fromRGBA(10, 6, 5, a));
+            const uint8_t a = static_cast<uint8_t>(std::clamp(static_cast<int>(intensity * 238.0f), 0, 255));
+            ag.setColour(juce::Colour::fromRGBA(4, 2, 2, a));
             ag.fillPath(shifted);
         }
-        blurAlphaImage(aoImg, std::max(1, static_cast<int>(std::lround(blurRadius * 0.38f))), 10, 6, 5);
+        blurAlphaImage(aoImg, std::max(1, static_cast<int>(std::lround(blurRadius * 0.32f))), 4, 2, 2);
 
         const juce::Rectangle<float> dest(bounds.getX() - pad, bounds.getY() - pad,
                                           static_cast<float>(imgW), static_cast<float>(imgH));
-        g.drawImage(shImg, dest, juce::RectanglePlacement::stretchToFit);
-        g.drawImage(aoImg, dest, juce::RectanglePlacement::stretchToFit);
+        juce::Graphics::ScopedSaveState ss(g);
+        g.setOpacity(1.0f);
+        g.drawImage(penImg, dest, juce::RectanglePlacement::stretchToFit);
+        g.drawImage(shImg,  dest, juce::RectanglePlacement::stretchToFit);
+        g.drawImage(aoImg,  dest, juce::RectanglePlacement::stretchToFit);
     }
 
     void LeviaLookAndFeel::drawHighCornerReflection(juce::Graphics& g,
@@ -756,6 +798,8 @@ namespace LeviaUI
         const float logicalW = static_cast<float>(disc.getWidth()) / scale;
         const float logicalH = static_cast<float>(disc.getHeight()) / scale;
 
+        juce::Graphics::ScopedSaveState ss(g);
+        g.setOpacity(1.0f);
         g.drawImage(disc,
                     juce::Rectangle<float>(cx - logicalW * 0.5f, cy - logicalH * 0.5f, logicalW, logicalH),
                     juce::RectanglePlacement::stretchToFit);
@@ -764,50 +808,60 @@ namespace LeviaUI
     void LeviaLookAndFeel::drawBigSilverKnob(juce::Graphics& g, float cx, float cy, float radius,
                                              float angleRad, bool crimsonSkirt)
     {
-        // 1. Unclipped 3-layer overhead-aligned soft drop shadow with deep contact dark spot
-        drawSoftCircularShadow(g, cx, cy, radius * 1.005f, 0.96f, 1.10f, 1.54f);
+        // 1. Deep, heavy 3-layer sculptural cast shadow giving bold physical knob height
+        drawSoftCircularShadow(g, cx, cy, radius * 1.01f, 1.0f, 1.38f, 1.60f);
 
-        // 2. Outer Skirt / Collar
+        // 2. Outer Skirt / Collar (deepened low-key shading with rich dark underside)
         const float skirtR = radius;
         if (crimsonSkirt)
         {
-            juce::ColourGradient skirtGrad(Palette::crimsonHighlight, cx - skirtR * 0.14f, cy - skirtR * 0.88f,
-                                           Palette::crimsonDark.darker(0.24f), cx + skirtR * 0.14f, cy + skirtR * 0.95f, false);
-            skirtGrad.addColour(0.46, Palette::crimsonBase);
+            juce::ColourGradient skirtGrad(juce::Colour(0xFF7D2B29), cx - skirtR * 0.16f, cy - skirtR * 0.86f,
+                                           juce::Colour(0xFF220605), cx + skirtR * 0.16f, cy + skirtR * 0.94f, false);
+            skirtGrad.addColour(0.45, Palette::crimsonDark.brighter(0.08f));
             g.setGradientFill(skirtGrad);
             g.fillEllipse(cx - skirtR, cy - skirtR, skirtR * 2.0f, skirtR * 2.0f);
 
-            g.setColour(juce::Colours::black.withAlpha(0.36f));
-            g.drawEllipse(cx - skirtR + 0.5f, cy - skirtR + 0.5f, skirtR * 2.0f - 1.0f, skirtR * 2.0f - 1.0f, 1.0f);
+            g.setColour(juce::Colours::black.withAlpha(0.56f));
+            g.drawEllipse(cx - skirtR + 0.5f, cy - skirtR + 0.5f, skirtR * 2.0f - 1.0f, skirtR * 2.0f - 1.0f, 1.1f);
 
-            // Subtle upper-left specular reflection arc on crimson skirt chamfer
+            // Restrained upper-left specular reflection arc on crimson skirt chamfer
             juce::Path skGlint;
             skGlint.addCentredArc(cx, cy, skirtR - 1.0f, skirtR - 1.0f, 0.0f,
-                                  juce::degreesToRadians(-58.0f), juce::degreesToRadians(12.0f), true);
-            juce::ColourGradient skGrad(juce::Colour(0xFFFFF4EE).withAlpha(0.34f), cx - skirtR * 0.35f, cy - skirtR * 0.92f,
+                                  juce::degreesToRadians(-58.0f), juce::degreesToRadians(10.0f), true);
+            juce::ColourGradient skGrad(juce::Colour(0xFFFFF4EE).withAlpha(0.24f), cx - skirtR * 0.35f, cy - skirtR * 0.92f,
                                         juce::Colours::transparentWhite, cx + skirtR * 0.35f, cy - skirtR * 0.35f, true);
             g.setGradientFill(skGrad);
-            g.strokePath(skGlint, juce::PathStrokeType(1.1f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.strokePath(skGlint, juce::PathStrokeType(1.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-            const float grooveR = radius * 0.875f;
-            g.setColour(juce::Colour(0xFF240908).withAlpha(0.80f));
+            const float grooveR = radius * 0.885f;
+            g.setColour(juce::Colour(0xFF140403).withAlpha(0.92f));
             g.fillEllipse(cx - grooveR, cy - grooveR, grooveR * 2.0f, grooveR * 2.0f);
         }
         else
         {
-            juce::ColourGradient collarGrad(juce::Colour(0xFF6B6965), cx - skirtR * 0.15f, cy - skirtR * 0.90f,
-                                            juce::Colour(0xFF171514), cx + skirtR * 0.15f, cy + skirtR * 0.92f, false);
+            juce::ColourGradient collarGrad(juce::Colour(0xFF4F4D4A), cx - skirtR * 0.16f, cy - skirtR * 0.88f,
+                                            juce::Colour(0xFF0A0909), cx + skirtR * 0.16f, cy + skirtR * 0.92f, false);
             g.setGradientFill(collarGrad);
-            g.fillEllipse(cx - skirtR * 0.95f, cy - skirtR * 0.95f, skirtR * 1.90f, skirtR * 1.90f);
+            g.fillEllipse(cx - skirtR * 0.96f, cy - skirtR * 0.96f, skirtR * 1.92f, skirtR * 1.92f);
+        }
+
+        // 2b. Deep two-tier cast shadow from the protruding machined aluminum cap onto the lower skirt
+        const float capR = crimsonSkirt ? (radius * 0.840f) : (radius * 0.865f);
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path skClip;
+            skClip.addEllipse(cx - skirtR, cy - skirtR, skirtR * 2.0f, skirtR * 2.0f);
+            g.reduceClipRegion(skClip);
+            g.setColour(juce::Colours::black.withAlpha(0.68f));
+            g.fillEllipse(cx - capR + radius * 0.025f, cy - capR + radius * 0.075f, capR * 2.0f, capR * 2.0f);
         }
 
         // 3. Cached Machined Conical Brushed Silver Aluminum Cap (1 fast image blit!)
-        const float capR = crimsonSkirt ? (radius * 0.845f) : (radius * 0.875f);
         drawConicalBrushedMetal(g, cx, cy, capR, true);
 
         const float innerBevelR = capR * 0.90f;
-        juce::ColourGradient innerBevel(juce::Colours::black.withAlpha(0.18f), cx, cy - innerBevelR,
-                                        juce::Colours::white.withAlpha(0.34f), cx, cy + innerBevelR, false);
+        juce::ColourGradient innerBevel(juce::Colours::black.withAlpha(0.30f), cx, cy - innerBevelR,
+                                        juce::Colours::white.withAlpha(0.22f), cx, cy + innerBevelR, false);
         g.setGradientFill(innerBevel);
         g.drawEllipse(cx - innerBevelR, cy - innerBevelR, innerBevelR * 2.0f, innerBevelR * 2.0f, 1.0f);
 
@@ -821,12 +875,17 @@ namespace LeviaUI
         const float rEnd   = capR * 0.965f;
         const float lineW  = std::max(2.2f, radius * 0.075f);
 
-        g.setColour(juce::Colours::white.withAlpha(0.45f));
+        g.setColour(juce::Colours::black.withAlpha(0.45f));
+        g.drawLine(cx + dirX * rStart - perpX * 0.8f, cy + dirY * rStart - perpY * 0.8f,
+                   cx + dirX * rEnd   - perpX * 0.8f, cy + dirY * rEnd   - perpY * 0.8f,
+                   lineW + 0.8f);
+
+        g.setColour(juce::Colours::white.withAlpha(0.28f));
         g.drawLine(cx + dirX * rStart + perpX * 0.7f, cy + dirY * rStart + perpY * 0.7f,
                    cx + dirX * rEnd   + perpX * 0.7f, cy + dirY * rEnd   + perpY * 0.7f,
-                   lineW + 0.6f);
+                   lineW + 0.4f);
 
-        g.setColour(Palette::crimsonBase.darker(0.08f));
+        g.setColour(Palette::crimsonBase.darker(0.14f));
         g.drawLine(cx + dirX * rStart, cy + dirY * rStart,
                    cx + dirX * rEnd,   cy + dirY * rEnd,
                    lineW);
@@ -835,46 +894,54 @@ namespace LeviaUI
     void LeviaLookAndFeel::drawCreamPointerKnob(juce::Graphics& g, float cx, float cy, float radius,
                                                 float angleRad)
     {
-        // Sculpted circular satin-ivory Bakelite rotary knob with velvety overhead ceiling lighting & crisp rim glint
-        drawSoftCircularShadow(g, cx, cy, radius * 0.995f, 0.96f, 1.10f, 1.54f);
+        // Sculpted circular satin-ivory Bakelite rotary knob with deep moody shadows & bold 3D depth
+        drawSoftCircularShadow(g, cx, cy, radius * 1.00f, 1.0f, 1.38f, 1.60f);
 
-        const float skirtR = radius * 0.98f;
-        juce::ColourGradient skirtGrad(juce::Colour(0xFFF6F2E8), cx - skirtR * 0.08f, cy - skirtR * 0.92f,
-                                       juce::Colour(0xFF7D7567), cx + skirtR * 0.10f, cy + skirtR * 0.96f, false);
-        skirtGrad.addColour(0.32, juce::Colour(0xFFE4DDD0));
-        skirtGrad.addColour(0.64, juce::Colour(0xFFB5ADA0));
-        skirtGrad.addColour(0.88, juce::Colour(0xFF888072));
-        skirtGrad.addColour(0.98, juce::Colour(0xFF9C9587));
+        const float skirtR = radius * 0.985f;
+        juce::ColourGradient skirtGrad(juce::Colour(0xFFDAD3C6), cx - skirtR * 0.10f, cy - skirtR * 0.90f,
+                                       juce::Colour(0xFF4C463D), cx + skirtR * 0.12f, cy + skirtR * 0.95f, false);
+        skirtGrad.addColour(0.32, juce::Colour(0xFFC2B9AA));
+        skirtGrad.addColour(0.64, juce::Colour(0xFF8C8477));
+        skirtGrad.addColour(0.90, juce::Colour(0xFF564F45));
         g.setGradientFill(skirtGrad);
         g.fillEllipse(cx - skirtR, cy - skirtR, skirtR * 2.0f, skirtR * 2.0f);
 
-        juce::ColourGradient outerRim(juce::Colours::white.withAlpha(0.66f), cx - skirtR * 0.06f, cy - skirtR,
-                                      juce::Colour(0xFF3E3931).withAlpha(0.58f), cx + skirtR * 0.06f, cy + skirtR, false);
+        juce::ColourGradient outerRim(juce::Colours::white.withAlpha(0.42f), cx - skirtR * 0.08f, cy - skirtR,
+                                      juce::Colour(0xFF1F1C18).withAlpha(0.78f), cx + skirtR * 0.08f, cy + skirtR, false);
         g.setGradientFill(outerRim);
         g.drawEllipse(cx - skirtR + 0.55f, cy - skirtR + 0.55f,
-                      (skirtR - 0.55f) * 2.0f, (skirtR - 0.55f) * 2.0f, 1.0f);
+                      (skirtR - 0.55f) * 2.0f, (skirtR - 0.55f) * 2.0f, 1.05f);
 
-        const float grooveR = radius * 0.858f;
-        juce::ColourGradient grooveGrad(juce::Colour(0xFF6B6458).withAlpha(0.55f), cx, cy - grooveR,
-                                        juce::Colour(0xFFEDE8DE).withAlpha(0.45f), cx, cy + grooveR, false);
+        const float grooveR = radius * 0.865f;
+        juce::ColourGradient grooveGrad(juce::Colour(0xFF312C25).withAlpha(0.84f), cx, cy - grooveR,
+                                        juce::Colour(0xFFCAC2B4).withAlpha(0.38f), cx, cy + grooveR, false);
         g.setGradientFill(grooveGrad);
         g.fillEllipse(cx - grooveR, cy - grooveR, grooveR * 2.0f, grooveR * 2.0f);
 
-        const float capR = radius * 0.830f;
-        juce::ColourGradient chamferGrad(juce::Colour(0xFFFCF9F2), cx - capR * 0.06f, cy - capR * 0.95f,
-                                         juce::Colour(0xFF989082), cx + capR * 0.08f, cy + capR * 0.96f, false);
-        chamferGrad.addColour(0.44, juce::Colour(0xFFDDD6C7));
-        chamferGrad.addColour(0.76, juce::Colour(0xFFB5ADA0));
+        const float capR = radius * 0.825f;
+        // Two-tier shadow cast by the elevated cap onto the ivory skirt below
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path skClip;
+            skClip.addEllipse(cx - skirtR, cy - skirtR, skirtR * 2.0f, skirtR * 2.0f);
+            g.reduceClipRegion(skClip);
+            g.setColour(juce::Colour(0xFF1C1813).withAlpha(0.54f));
+            g.fillEllipse(cx - capR + radius * 0.022f, cy - capR + radius * 0.072f, capR * 2.0f, capR * 2.0f);
+        }
+
+        juce::ColourGradient chamferGrad(juce::Colour(0xFFE5DFD3), cx - capR * 0.08f, cy - capR * 0.94f,
+                                         juce::Colour(0xFF635C51), cx + capR * 0.10f, cy + capR * 0.96f, false);
+        chamferGrad.addColour(0.42, juce::Colour(0xFFC2B9AA));
+        chamferGrad.addColour(0.75, juce::Colour(0xFF8C8476));
         g.setGradientFill(chamferGrad);
         g.fillEllipse(cx - capR, cy - capR, capR * 2.0f, capR * 2.0f);
 
-        const float faceR = radius * 0.755f;
-        juce::ColourGradient faceGrad(juce::Colour(0xFFFCF9F3), cx - faceR * 0.08f, cy - faceR * 0.45f,
-                                      juce::Colour(0xFFAEAA9A).interpolatedWith(juce::Colour(0xFFA79E8D), 0.75f),
-                                      cx + faceR * 0.10f, cy + faceR * 1.18f, true);
-        faceGrad.addColour(0.35, juce::Colour(0xFFEEE8DC));
-        faceGrad.addColour(0.68, juce::Colour(0xFFD2CABB));
-        faceGrad.addColour(0.88, juce::Colour(0xFFBCB3A3));
+        const float faceR = radius * 0.750f;
+        juce::ColourGradient faceGrad(juce::Colour(0xFFE0D9CC), cx - faceR * 0.10f, cy - faceR * 0.48f,
+                                      juce::Colour(0xFF7B7366), cx + faceR * 0.14f, cy + faceR * 1.12f, true);
+        faceGrad.addColour(0.36, juce::Colour(0xFFCBC3B5));
+        faceGrad.addColour(0.68, juce::Colour(0xFFA79E8F));
+        faceGrad.addColour(0.90, juce::Colour(0xFF8A8173));
         g.setGradientFill(faceGrad);
         g.fillEllipse(cx - faceR, cy - faceR, faceR * 2.0f, faceR * 2.0f);
 
@@ -884,13 +951,13 @@ namespace LeviaUI
             clip.addEllipse(cx - capR, cy - capR, capR * 2.0f, capR * 2.0f);
             g.reduceClipRegion(clip);
 
-            juce::ColourGradient sheen(juce::Colours::white.withAlpha(0.30f), cx - capR * 0.06f, cy - capR * 0.58f,
-                                       juce::Colours::transparentWhite,       cx,                cy + capR * 0.55f, true);
+            juce::ColourGradient sheen(juce::Colours::white.withAlpha(0.14f), cx - capR * 0.08f, cy - capR * 0.56f,
+                                       juce::Colours::transparentWhite,       cx,                cy + capR * 0.52f, true);
             g.setGradientFill(sheen);
             g.fillEllipse(cx - capR, cy - capR, capR * 2.0f, capR * 2.0f);
 
-            juce::ColourGradient lowerShade(juce::Colours::transparentBlack,            cx, cy + capR * 0.15f,
-                                            juce::Colour(0xFF3A352D).withAlpha(0.24f),  cx, cy + capR * 1.05f, false);
+            juce::ColourGradient lowerShade(juce::Colours::transparentBlack,            cx, cy + capR * 0.04f,
+                                            juce::Colour(0xFF1F1B16).withAlpha(0.46f),  cx, cy + capR * 1.04f, false);
             g.setGradientFill(lowerShade);
             g.fillEllipse(cx - capR, cy - capR, capR * 2.0f, capR * 2.0f);
 
@@ -900,27 +967,27 @@ namespace LeviaUI
                 for (float gr = step * 1.5f; gr < faceR * 0.94f; gr += step)
                 {
                     g.setColour(((static_cast<int>(gr * 2.0f) & 1) == 0
-                                    ? juce::Colour(0xFF5D564B) : juce::Colours::white).withAlpha(0.026f));
+                                    ? juce::Colour(0xFF3A342C) : juce::Colours::white).withAlpha(0.030f));
                     g.drawEllipse(cx - gr, cy - gr, gr * 2.0f, gr * 2.0f, 0.6f);
                 }
             }
         }
 
-        juce::ColourGradient dishRim(juce::Colour(0xFF6B6458).withAlpha(0.20f), cx, cy - faceR,
-                                     juce::Colours::white.withAlpha(0.46f),     cx, cy + faceR, false);
+        juce::ColourGradient dishRim(juce::Colour(0xFF3D372F).withAlpha(0.38f), cx, cy - faceR,
+                                     juce::Colours::white.withAlpha(0.30f),     cx, cy + faceR, false);
         g.setGradientFill(dishRim);
-        g.drawEllipse(cx - faceR, cy - faceR, faceR * 2.0f, faceR * 2.0f, 0.8f);
+        g.drawEllipse(cx - faceR, cy - faceR, faceR * 2.0f, faceR * 2.0f, 0.85f);
 
-        // Delicate high-rim specular arc reflection catching the studio ceiling softbox
+        // Restrained high-rim specular arc reflection
         {
             juce::Path rimGlint;
             const float gR = capR - 0.8f;
             rimGlint.addCentredArc(cx, cy, gR, gR, 0.0f,
-                                   juce::degreesToRadians(-50.0f), juce::degreesToRadians(16.0f), true);
-            juce::ColourGradient gGrad(juce::Colour(0xFFFFFFFF).withAlpha(0.68f), cx - gR * 0.28f, cy - gR * 0.93f,
-                                       juce::Colours::transparentWhite, cx + gR * 0.45f, cy - gR * 0.35f, true);
+                                   juce::degreesToRadians(-50.0f), juce::degreesToRadians(12.0f), true);
+            juce::ColourGradient gGrad(juce::Colour(0xFFFFFFFF).withAlpha(0.44f), cx - gR * 0.28f, cy - gR * 0.93f,
+                                       juce::Colours::transparentWhite, cx + gR * 0.42f, cy - gR * 0.35f, true);
             g.setGradientFill(gGrad);
-            g.strokePath(rimGlint, juce::PathStrokeType(1.1f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.strokePath(rimGlint, juce::PathStrokeType(1.05f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
         // Recessed Precision-Milled Crimson Pointer Groove
@@ -933,12 +1000,17 @@ namespace LeviaUI
         const float rEnd   = capR * 0.95f;
         const float indW   = std::max(2.1f, radius * 0.082f);
 
-        g.setColour(juce::Colours::white.withAlpha(0.48f));
+        g.setColour(juce::Colours::black.withAlpha(0.35f));
+        g.drawLine(cx + dirX * rStart - perpX * 0.7f, cy + dirY * rStart - perpY * 0.7f,
+                   cx + dirX * rEnd   - perpX * 0.7f, cy + dirY * rEnd   - perpY * 0.7f,
+                   indW + 0.6f);
+
+        g.setColour(juce::Colours::white.withAlpha(0.30f));
         g.drawLine(cx + dirX * rStart + perpX * 0.7f, cy + dirY * rStart + perpY * 0.7f,
                    cx + dirX * rEnd   + perpX * 0.7f, cy + dirY * rEnd   + perpY * 0.7f,
-                   indW + 0.5f);
+                   indW + 0.4f);
 
-        g.setColour(Palette::crimsonBase.darker(0.08f));
+        g.setColour(Palette::crimsonBase.darker(0.14f));
         g.drawLine(cx + dirX * rStart, cy + dirY * rStart,
                    cx + dirX * rEnd,   cy + dirY * rEnd,
                    indW);
@@ -947,11 +1019,11 @@ namespace LeviaUI
     void LeviaLookAndFeel::drawSmallSilverKnob(juce::Graphics& g, float cx, float cy, float radius,
                                                float angleRad, bool /*isToggleMode*/)
     {
-        drawSoftCircularShadow(g, cx, cy, radius * 1.00f, 0.94f, 1.08f, 1.54f);
+        drawSoftCircularShadow(g, cx, cy, radius * 1.005f, 1.0f, 1.32f, 1.60f);
 
         const float skirtR = radius;
-        juce::ColourGradient skirtGrad(juce::Colour(0xFFDAD8D2), cx - skirtR * 0.12f, cy - skirtR * 0.88f,
-                                       juce::Colour(0xFF474541), cx + skirtR * 0.12f, cy + skirtR * 0.92f, false);
+        juce::ColourGradient skirtGrad(juce::Colour(0xFFB5B2AC), cx - skirtR * 0.14f, cy - skirtR * 0.88f,
+                                       juce::Colour(0xFF282623), cx + skirtR * 0.14f, cy + skirtR * 0.92f, false);
         g.setGradientFill(skirtGrad);
         g.fillEllipse(cx - skirtR, cy - skirtR, skirtR * 2.0f, skirtR * 2.0f);
 
@@ -963,11 +1035,19 @@ namespace LeviaUI
             const float y1 = cy + skirtR * 0.84f * std::sin(a);
             const float x2 = cx + skirtR * 0.99f * std::cos(a);
             const float y2 = cy + skirtR * 0.99f * std::sin(a);
-            g.setColour(((i & 1) == 0 ? juce::Colours::black : juce::Colours::white).withAlpha(0.16f));
+            g.setColour(((i & 1) == 0 ? juce::Colours::black : juce::Colours::white).withAlpha(0.20f));
             g.drawLine(x1, y1, x2, y2, 0.9f);
         }
 
         const float capR = radius * 0.82f;
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path skClip;
+            skClip.addEllipse(cx - skirtR, cy - skirtR, skirtR * 2.0f, skirtR * 2.0f);
+            g.reduceClipRegion(skClip);
+            g.setColour(juce::Colours::black.withAlpha(0.55f));
+            g.fillEllipse(cx - capR + radius * 0.025f, cy - capR + radius * 0.075f, capR * 2.0f, capR * 2.0f);
+        }
         drawConicalBrushedMetal(g, cx, cy, capR, false);
 
         const float dirX = std::sin(angleRad);
@@ -976,12 +1056,12 @@ namespace LeviaUI
         const float r2   = capR * 0.95f;
         const float indW = std::max(1.8f, radius * 0.11f);
 
-        g.setColour(juce::Colour(0xFF2B2A28).withAlpha(0.75f));
-        g.drawLine(cx + dirX * r1 + 0.5f, cy + dirY * r1 + 0.5f,
-                   cx + dirX * r2 + 0.5f, cy + dirY * r2 + 0.5f,
-                   indW + 0.5f);
+        g.setColour(juce::Colour(0xFF171614).withAlpha(0.86f));
+        g.drawLine(cx + dirX * r1 + 0.6f, cy + dirY * r1 + 0.6f,
+                   cx + dirX * r2 + 0.6f, cy + dirY * r2 + 0.6f,
+                   indW + 0.6f);
 
-        g.setColour(juce::Colours::white.withAlpha(0.92f));
+        g.setColour(juce::Colour(0xFFEAE5DC).withAlpha(0.92f));
         g.drawLine(cx + dirX * r1, cy + dirY * r1,
                    cx + dirX * r2, cy + dirY * r2,
                    indW * 0.72f);
@@ -990,13 +1070,13 @@ namespace LeviaUI
     void LeviaLookAndFeel::drawTrimScrewKnob(juce::Graphics& g, float cx, float cy, float radius,
                                              float angleRad)
     {
-        const float wellR = radius * 1.10f;
-        juce::ColourGradient wellGrad(juce::Colour(0xFF2F2C28).withAlpha(0.78f), cx, cy - wellR,
-                                      juce::Colours::white.withAlpha(0.58f),     cx, cy + wellR, false);
+        const float wellR = radius * 1.14f;
+        juce::ColourGradient wellGrad(juce::Colour(0xFF141210).withAlpha(0.92f), cx, cy - wellR,
+                                      juce::Colours::white.withAlpha(0.32f),     cx, cy + wellR, false);
         g.setGradientFill(wellGrad);
         g.fillEllipse(cx - wellR, cy - wellR, wellR * 2.0f, wellR * 2.0f);
 
-        drawSoftCircularShadow(g, cx, cy, radius * 0.95f, 0.58f, 0.65f, 1.48f);
+        drawSoftCircularShadow(g, cx, cy, radius * 0.96f, 0.88f, 0.95f, 1.54f);
         drawConicalBrushedMetal(g, cx, cy, radius * 0.96f, false);
 
         const float dirX  = std::sin(angleRad);
@@ -1006,52 +1086,60 @@ namespace LeviaUI
         const float slotL = radius * 0.86f;
         const float slotW = std::max(2.2f, radius * 0.22f);
 
-        g.setColour(juce::Colours::white.withAlpha(0.65f));
+        g.setColour(juce::Colours::white.withAlpha(0.40f));
         g.drawLine(cx - dirX * slotL + perpX * 1.0f, cy - dirY * slotL + perpY * 1.0f,
                    cx + dirX * slotL + perpX * 1.0f, cy + dirY * slotL + perpY * 1.0f,
                    slotW);
 
-        g.setColour(juce::Colour(0xFF3B3935));
+        g.setColour(juce::Colour(0xFF282623));
         g.drawLine(cx - dirX * slotL, cy - dirY * slotL,
                    cx + dirX * slotL, cy + dirY * slotL,
                    slotW * 0.85f);
 
-        g.setColour(juce::Colour(0xFF1D1C1A));
+        g.setColour(juce::Colour(0xFF0E0D0C));
         g.drawLine(cx - dirX * slotL * 0.92f, cy - dirY * slotL * 0.92f,
                    cx + dirX * slotL * 0.92f, cy + dirY * slotL * 0.92f,
-                   slotW * 0.42f);
+                   slotW * 0.46f);
     }
 
     void LeviaLookAndFeel::drawCalibrationMiniKnob(juce::Graphics& g, float cx, float cy, float radius,
                                                    float /*sliderPos*/, float /*startAngle*/, float /*endAngle*/, float angleRad,
                                                    bool onCrimsonPlate)
     {
-        drawSoftCircularShadow(g, cx, cy, radius * 1.005f, 0.98f, 1.10f, 1.54f);
+        drawSoftCircularShadow(g, cx, cy, radius * 1.01f, 1.0f, 1.38f, 1.56f);
 
         const float skirtR = radius;
         if (!onCrimsonPlate)
         {
-            juce::ColourGradient skirtGrad(Palette::crimsonDarkHi, cx - skirtR * 0.14f, cy - skirtR * 0.88f,
-                                           Palette::crimsonDarkLo.darker(0.28f), cx + skirtR * 0.14f, cy + skirtR * 0.94f, false);
+            juce::ColourGradient skirtGrad(juce::Colour(0xFF6B2422), cx - skirtR * 0.16f, cy - skirtR * 0.86f,
+                                           juce::Colour(0xFF180504), cx + skirtR * 0.16f, cy + skirtR * 0.94f, false);
             g.setGradientFill(skirtGrad);
             g.fillEllipse(cx - skirtR, cy - skirtR, skirtR * 2.0f, skirtR * 2.0f);
 
-            g.setColour(juce::Colours::black.withAlpha(0.50f));
-            g.drawEllipse(cx - skirtR + 0.5f, cy - skirtR + 0.5f, skirtR * 2.0f - 1.0f, skirtR * 2.0f - 1.0f, 1.0f);
+            g.setColour(juce::Colours::black.withAlpha(0.68f));
+            g.drawEllipse(cx - skirtR + 0.5f, cy - skirtR + 0.5f, skirtR * 2.0f - 1.0f, skirtR * 2.0f - 1.0f, 1.05f);
 
-            const float grooveR = radius * 0.865f;
-            g.setColour(juce::Colour(0xFF140504).withAlpha(0.88f));
+            const float grooveR = radius * 0.875f;
+            g.setColour(juce::Colour(0xFF0B0202).withAlpha(0.95f));
             g.fillEllipse(cx - grooveR, cy - grooveR, grooveR * 2.0f, grooveR * 2.0f);
         }
         else
         {
-            juce::ColourGradient collarGrad(juce::Colour(0xFF4B4945), cx - skirtR * 0.14f, cy - skirtR * 0.88f,
-                                            juce::Colour(0xFF0E0D0C), cx + skirtR * 0.14f, cy + skirtR * 0.94f, false);
+            juce::ColourGradient collarGrad(juce::Colour(0xFF3A3835), cx - skirtR * 0.16f, cy - skirtR * 0.88f,
+                                            juce::Colour(0xFF070606), cx + skirtR * 0.16f, cy + skirtR * 0.94f, false);
             g.setGradientFill(collarGrad);
             g.fillEllipse(cx - skirtR * 0.96f, cy - skirtR * 0.96f, skirtR * 1.92f, skirtR * 1.92f);
         }
 
-        const float capR = onCrimsonPlate ? (radius * 0.865f) : (radius * 0.830f);
+        const float capR = onCrimsonPlate ? (radius * 0.855f) : (radius * 0.825f);
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path skClip;
+            skClip.addEllipse(cx - skirtR, cy - skirtR, skirtR * 2.0f, skirtR * 2.0f);
+            g.reduceClipRegion(skClip);
+            g.setColour(juce::Colours::black.withAlpha(0.74f));
+            g.fillEllipse(cx - capR + radius * 0.025f, cy - capR + radius * 0.080f, capR * 2.0f, capR * 2.0f);
+        }
         drawConicalBrushedMetal(g, cx, cy, capR, true, true);
 
         const float innerBevelR = capR * 0.89f;
@@ -1135,15 +1223,17 @@ namespace LeviaUI
                                                 bool shouldDrawButtonAsHighlighted,
                                                 bool shouldDrawButtonAsDown)
     {
-        auto bounds = button.getLocalBounds().toFloat().reduced(1.0f);
+        auto bounds = button.getLocalBounds().toFloat().reduced(1.2f);
         const bool toggled = button.getToggleState();
 
-        // Subtle tactile hardware drop shadow
-        g.setColour(juce::Colours::black.withAlpha(0.36f));
-        g.fillRoundedRectangle(bounds.translated(0.6f, 1.6f), 4.0f);
+        // Deep layered tactile drop shadow beneath raised machined hardware button
+        g.setColour(juce::Colours::black.withAlpha(0.55f));
+        g.fillRoundedRectangle(bounds.translated(0.8f, 2.4f), 4.2f);
+        g.setColour(juce::Colours::black.withAlpha(0.72f));
+        g.fillRoundedRectangle(bounds.translated(0.4f, 1.2f), 4.0f);
 
-        juce::Colour topCol = toggled ? Palette::crimsonDarkHi : juce::Colour(0xFF47433E);
-        juce::Colour botCol = toggled ? Palette::crimsonDarkLo : juce::Colour(0xFF282522);
+        juce::Colour topCol = toggled ? juce::Colour(0xFF6B2321) : juce::Colour(0xFF393632);
+        juce::Colour botCol = toggled ? juce::Colour(0xFF2E0B0A) : juce::Colour(0xFF1A1816);
 
         if (shouldDrawButtonAsHighlighted)
         {
@@ -1160,15 +1250,15 @@ namespace LeviaUI
         g.setGradientFill(grad);
         g.fillRoundedRectangle(bounds, 4.0f);
 
-        // Metallic bevel outline
-        juce::ColourGradient rim(juce::Colours::white.withAlpha(toggled ? 0.24f : 0.18f), bounds.getX(), bounds.getY(),
-                                 juce::Colours::black.withAlpha(0.52f), bounds.getRight(), bounds.getBottom(), false);
+        // Metallic bevel outline (subdued top edge, deep dark bottom undercut)
+        juce::ColourGradient rim(juce::Colours::white.withAlpha(toggled ? 0.16f : 0.12f), bounds.getX(), bounds.getY(),
+                                 juce::Colours::black.withAlpha(0.74f), bounds.getRight(), bounds.getBottom(), false);
         g.setGradientFill(rim);
-        g.drawRoundedRectangle(bounds, 4.0f, 0.95f);
+        g.drawRoundedRectangle(bounds, 4.0f, 1.0f);
 
-        // Crisp high-corner studio light reflection on the raised machined button cap
+        // Restrained crisp high-corner glint on the raised machined button cap
         if (!shouldDrawButtonAsDown)
-            drawHighCornerReflection(g, bounds, 4.0f, toggled ? 0.44f : 0.36f, true);
+            drawHighCornerReflection(g, bounds, 4.0f, toggled ? 0.28f : 0.22f, true);
     }
 
     juce::Font LeviaLookAndFeel::getTextButtonFont(juce::TextButton&, int buttonHeight)
@@ -1200,18 +1290,25 @@ namespace LeviaUI
     {
         auto bounds = juce::Rectangle<float>(1.0f, 1.0f, static_cast<float>(width) - 2.0f, static_cast<float>(height) - 2.0f);
 
-        juce::ColourGradient wellGrad(juce::Colour(0xFF1F1D1A), bounds.getX(), bounds.getY(),
-                                      juce::Colour(0xFF302D29), bounds.getX(), bounds.getBottom(), false);
+        // Deeply recessed dark selector well
+        juce::ColourGradient wellGrad(juce::Colour(0xFF100F0D), bounds.getX(), bounds.getY(),
+                                      juce::Colour(0xFF23211E), bounds.getX(), bounds.getBottom(), false);
         g.setGradientFill(wellGrad);
         g.fillRoundedRectangle(bounds, 4.0f);
 
-        juce::ColourGradient rim(juce::Colours::black.withAlpha(0.58f), bounds.getX(), bounds.getY(),
-                                 juce::Colours::white.withAlpha(0.20f), bounds.getRight(), bounds.getBottom(), false);
+        // Strong top inner-lip shadow inside the recessed cavity
+        juce::ColourGradient innerSh(juce::Colours::black.withAlpha(0.68f), bounds.getX(), bounds.getY(),
+                                     juce::Colours::transparentBlack, bounds.getX(), bounds.getY() + 6.5f, false);
+        g.setGradientFill(innerSh);
+        g.fillRoundedRectangle(bounds.reduced(0.6f), 3.6f);
+
+        juce::ColourGradient rim(juce::Colours::black.withAlpha(0.80f), bounds.getX(), bounds.getY(),
+                                 juce::Colours::white.withAlpha(0.14f), bounds.getRight(), bounds.getBottom(), false);
         g.setGradientFill(rim);
         g.drawRoundedRectangle(bounds, 4.0f, 1.0f);
 
-        // Subtle high-corner reflection on the anodized selector bezel lip
-        drawHighCornerReflection(g, bounds, 4.0f, 0.24f, true);
+        // Restrained high-corner reflection on the anodized selector bezel lip
+        drawHighCornerReflection(g, bounds, 4.0f, 0.16f, true);
 
         if (box.hasKeyboardFocus(false))
         {
@@ -1293,19 +1390,19 @@ namespace LeviaUI
     void LeviaLookAndFeel::drawPowerButton(juce::Graphics& g, float cx, float cy, float radius,
                                            bool isOn, bool isHover, bool isDown)
     {
-        drawSoftCircularShadow(g, cx, cy, radius * 1.03f, 0.82f, 0.85f, 1.50f);
+        drawSoftCircularShadow(g, cx, cy, radius * 1.05f, 1.0f, 1.25f, 1.56f);
 
         const float collarR = radius * 1.08f;
-        juce::ColourGradient collarGrad(juce::Colour(0xFF151514), cx, cy - collarR,
-                                        juce::Colour(0xFF474542), cx, cy + collarR, false);
+        juce::ColourGradient collarGrad(juce::Colour(0xFF0A0A09), cx, cy - collarR,
+                                        juce::Colour(0xFF363431), cx, cy + collarR, false);
         g.setGradientFill(collarGrad);
         g.fillEllipse(cx - collarR, cy - collarR, collarR * 2.0f, collarR * 2.0f);
 
         const float capR  = radius * (isDown ? 0.82f : 0.88f);
         const float shift = isDown ? 0.8f : 0.0f;
 
-        juce::Colour topC = isOn ? juce::Colour(0xFF7B7A77) : juce::Colour(0xFF565552);
-        juce::Colour botC = isOn ? juce::Colour(0xFF242422) : juce::Colour(0xFF181817);
+        juce::Colour topC = isOn ? juce::Colour(0xFF63615E) : juce::Colour(0xFF43423F);
+        juce::Colour botC = isOn ? juce::Colour(0xFF161615) : juce::Colour(0xFF0E0E0D);
         if (isHover)
         {
             topC = topC.brighter(0.12f);

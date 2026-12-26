@@ -353,24 +353,24 @@ namespace LeviaUI
 
         if (!tonePlateBounds.isEmpty())
         {
-            // Solid darkened vintage crimson satin plate behind SC HPF & MAKEUP with true Gaussian soft shadow
+            // Deep heavy 3-layer cast shadow behind darkened vintage crimson SC HPF / MAKEUP plate
             const float cr = 7.0f;
-            LeviaLookAndFeel::drawSoftRoundedRectShadow(g, tonePlateBounds, cr, 0.80f, 5.5f, 0.5f, 3.0f);
+            LeviaLookAndFeel::drawSoftRoundedRectShadow(g, tonePlateBounds, cr, 1.0f, 8.0f, 2.0f, 6.0f);
 
-            juce::ColourGradient plateGrad(juce::Colour(0xFF722725), tonePlateBounds.getCentreX(), tonePlateBounds.getY() - tonePlateBounds.getHeight() * 0.10f,
-                                           juce::Colour(0xFF330F0E), tonePlateBounds.getCentreX(), tonePlateBounds.getBottom() + tonePlateBounds.getHeight() * 0.25f, true);
-            plateGrad.addColour(0.48, Palette::crimsonDarkPanel);
-            plateGrad.addColour(0.85, Palette::crimsonDarkLo);
+            juce::ColourGradient plateGrad(juce::Colour(0xFF5D1E1C), tonePlateBounds.getCentreX(), tonePlateBounds.getY() - tonePlateBounds.getHeight() * 0.10f,
+                                           juce::Colour(0xFF1F0706), tonePlateBounds.getCentreX(), tonePlateBounds.getBottom() + tonePlateBounds.getHeight() * 0.25f, true);
+            plateGrad.addColour(0.46, juce::Colour(0xFF421413));
+            plateGrad.addColour(0.85, juce::Colour(0xFF280A09));
             g.setGradientFill(plateGrad);
             g.fillRoundedRectangle(tonePlateBounds, cr);
 
-            juce::ColourGradient plateRim(juce::Colours::white.withAlpha(0.14f), tonePlateBounds.getCentreX(), tonePlateBounds.getY(),
-                                          juce::Colours::black.withAlpha(0.48f), tonePlateBounds.getCentreX(), tonePlateBounds.getBottom(), false);
+            juce::ColourGradient plateRim(juce::Colours::white.withAlpha(0.11f), tonePlateBounds.getCentreX(), tonePlateBounds.getY(),
+                                          juce::Colours::black.withAlpha(0.74f), tonePlateBounds.getCentreX(), tonePlateBounds.getBottom(), false);
             g.setGradientFill(plateRim);
-            g.drawRoundedRectangle(tonePlateBounds.reduced(0.5f), cr, 0.90f);
+            g.drawRoundedRectangle(tonePlateBounds.reduced(0.5f), cr, 1.0f);
 
-            // Crisp studio light reflection on the high rounded corners of the dark crimson plate
-            LeviaLookAndFeel::drawHighCornerReflection(g, tonePlateBounds, cr, 0.34f, true);
+            // Restrained high-corner glint on the dark crimson plate
+            LeviaLookAndFeel::drawHighCornerReflection(g, tonePlateBounds, cr, 0.22f, true);
         }
 
         // --- 4. Crisp Radial Hardware Scale Tick Marks around all 7 Dark Calibration Knobs ---
