@@ -756,48 +756,6 @@ namespace LeviaUI
         g.strokePath(hex, juce::PathStrokeType(0.65f));
     }
 
-    void LeviaLookAndFeel::drawCrownLogo(juce::Graphics& g, float cx, float cy, float width, float height)
-    {
-        // Minimal geometric 3-peak crown with crossing interior V-strokes (faithful to reference emblem)
-        const float hw = width * 0.5f;
-        const float hh = height * 0.5f;
-        const float botW = hw * 0.72f;
-
-        const juce::Point<float> botL(cx - botW, cy + hh);
-        const juce::Point<float> botR(cx + botW, cy + hh);
-        const juce::Point<float> peakL(cx - hw, cy - hh * 0.65f);
-        const juce::Point<float> peakC(cx,      cy - hh);
-        const juce::Point<float> peakR(cx + hw, cy - hh * 0.65f);
-        const juce::Point<float> valL(cx - hw * 0.42f, cy + hh * 0.12f);
-        const juce::Point<float> valR(cx + hw * 0.42f, cy + hh * 0.12f);
-
-        juce::Path crown;
-        // Outer crown silhouette
-        crown.startNewSubPath(botL);
-        crown.lineTo(peakL);
-        crown.lineTo(valL);
-        crown.lineTo(peakC);
-        crown.lineTo(valR);
-        crown.lineTo(peakR);
-        crown.lineTo(botR);
-        crown.closeSubPath();
-
-        // Interior geometric cross-lines
-        crown.startNewSubPath(botL);
-        crown.lineTo(peakC);
-        crown.lineTo(botR);
-
-        crown.startNewSubPath(peakL);
-        crown.lineTo(botR);
-        crown.startNewSubPath(peakR);
-        crown.lineTo(botL);
-
-        g.setColour(Palette::inkDark);
-        g.strokePath(crown, juce::PathStrokeType(std::max(1.05f, height * 0.085f),
-                                                 juce::PathStrokeType::mitered,
-                                                 juce::PathStrokeType::rounded));
-    }
-
     void LeviaLookAndFeel::drawPowerButton(juce::Graphics& g, float cx, float cy, float radius,
                                            bool isOn, bool isHover, bool isDown)
     {

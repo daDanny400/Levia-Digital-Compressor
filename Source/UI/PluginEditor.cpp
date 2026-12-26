@@ -773,7 +773,7 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         const juce::Rectangle<float> plate(W * 0.705f, H * 0.290f, W * 0.149f, H * 0.412f);
         const float cr = H * 0.022f;
 
-        // Subtle recessed plate shadow + solid royal crimson fill with gentle top-left sheen
+        // Subtle recessed plate shadow + solid vintage crimson fill with gentle top-left sheen
         g.setColour(juce::Colour(0xFF1A0908).withAlpha(0.18f));
         g.fillRoundedRectangle(plate.translated(H * 0.005f, H * 0.008f), cr);
 
@@ -846,11 +846,11 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         drawTrackedText(g, "DRY", W * 0.872f, H * 0.342f, dwFont, H * 0.001f, Palette::inkDark);
         drawTrackedText(g, "WET", W * 0.910f, H * 0.342f, dwFont, H * 0.001f, Palette::inkDark);
 
-        // Right-side product branding: LEVIA DIGITAL / COMPRESSOR (no crown, bold stacked hardware typography matching the left design)
-        const juce::Font brandMain = LeviaLookAndFeel::makeHardwareFont(H * 0.043f, true);
-        const juce::Font brandSub  = LeviaLookAndFeel::makeHardwareFont(H * 0.043f, true);
-        drawTrackedText(g, "LEVIA DIGITAL", W * 0.9235f, H * 0.486f, brandMain, H * 0.0018f, Palette::inkDark);
-        drawTrackedText(g, "COMPRESSOR",    W * 0.9235f, H * 0.534f, brandSub,  H * 0.0022f, Palette::inkDark);
+        // Right-side branding: LEVIA (bold company mark) over DIGITAL COMPRESSOR (regular/plain product subtitle)
+        const juce::Font companyFont = LeviaLookAndFeel::makeHardwareFont(H * 0.052f, true);
+        const juce::Font productFont = LeviaLookAndFeel::makeHardwareFont(H * 0.0255f, false);
+        drawTrackedText(g, "LEVIA",              W * 0.9235f, H * 0.484f, companyFont, H * 0.0055f, Palette::inkDark);
+        drawTrackedText(g, "DIGITAL COMPRESSOR", W * 0.9235f, H * 0.530f, productFont, H * 0.0011f, Palette::inkDark.withAlpha(0.88f));
     }
 }
 

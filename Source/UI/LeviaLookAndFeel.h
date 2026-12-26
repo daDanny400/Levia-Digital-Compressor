@@ -13,7 +13,7 @@ namespace LeviaUI
         inline const juce::Colour faceplateBottom  { 0xFFD5CFC2 };
         inline const juce::Colour faceplateEdge    { 0xFFB8B2A5 };
 
-        // Signature Royal Crimson / Burgundy accents
+        // Signature Vintage Crimson / Burgundy accents
         inline const juce::Colour crimsonBase      { 0xFF7C2A28 };
         inline const juce::Colour crimsonHighlight { 0xFF983735 };
         inline const juce::Colour crimsonDark      { 0xFF561B1A };
@@ -74,7 +74,7 @@ namespace LeviaUI
      *  - Multi-layer cached HiDPI soft shadows (ambient occlusion + umbra + diffused penumbra)
      *  - Anisotropic conical brushed aluminum shaders
      *  - Vintage cream Bakelite bar-pointer knobs with self-shadowing
-     *  - Recessed wells, hex screws, rack slots, crown emblem, and amber jewel pilot lamp
+     *  - Recessed wells, hex screws, rack slots, and amber jewel pilot lamp
      */
     class LeviaLookAndFeel : public juce::LookAndFeel_V4
     {
@@ -114,7 +114,6 @@ namespace LeviaUI
 
         static void drawCornerRackSlot(juce::Graphics& g, float cx, float cy, float w, float h);
         static void drawHexSocketScrew(juce::Graphics& g, float cx, float cy, float radius);
-        static void drawCrownLogo(juce::Graphics& g, float cx, float cy, float width, float height);
         static void drawPowerButton(juce::Graphics& g, float cx, float cy, float radius, bool isOn, bool isHover, bool isDown);
         static void drawPowerLed(juce::Graphics& g, float cx, float cy, float radius, bool isOn);
         static void drawAmberJewelLamp(juce::Graphics& g, float cx, float cy, float radius, bool isOn);

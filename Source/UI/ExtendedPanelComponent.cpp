@@ -356,7 +356,7 @@ namespace LeviaUI
 
         if (!tonePlateBounds.isEmpty())
         {
-            // Solid darkened Royal Crimson beveled rounded plate behind SC HPF & MAKEUP (mirrors OUTPUT ATTENUATOR plate!)
+            // Solid darkened vintage crimson beveled rounded plate behind SC HPF & MAKEUP (mirrors OUTPUT ATTENUATOR plate!)
             const float cr = 7.0f;
             g.setColour(juce::Colours::black.withAlpha(0.28f));
             g.fillRoundedRectangle(tonePlateBounds.translated(2.0f, 3.0f), cr);
