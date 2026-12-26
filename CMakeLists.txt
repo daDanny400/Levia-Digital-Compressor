@@ -16,6 +16,7 @@ option(LEVIA_BUILD_TESTS       "Build automated DSP, plugin validation, and UI p
 option(LEVIA_BUILD_STANDALONE  "Build Standalone target (requires audio device SDK / ALSA on Linux)" ON)
 option(LEVIA_ENABLE_LTO        "Enable Link-Time Optimization for release builds" ON)
 set(JUCE_SOURCE_DIR "" CACHE PATH "Optional local path to JUCE 8 source directory (skips FetchContent)")
+set(VST2_SDK_PATH   "" CACHE PATH "Optional path to Steinberg VST2 SDK to enable legacy VST2 (.dll / .vst) format")
 set(AAX_SDK_PATH    "" CACHE PATH "Optional path to Avid AAX SDK to enable AAX plugin format")
 
 # --- Acquire JUCE 8.0.9 ---
@@ -40,6 +41,11 @@ if (APPLE)
 endif()
 if (LEVIA_BUILD_STANDALONE)
     list(APPEND LEVIA_FORMATS Standalone)
+endif()
+if (VST2_SDK_PATH AND EXISTS "${VST2_SDK_PATH}")
+    juce_set_vst2_sdk_path("${VST2_SDK_PATH}")
+    list(APPEND LEVIA_FORMATS VST)
+    message(STATUS "Legacy VST2 (.dll / .vst) format enabled via VST2_SDK_PATH=${VST2_SDK_PATH}")
 endif()
 if (AAX_SDK_PATH AND EXISTS "${AAX_SDK_PATH}")
     juce_set_aax_sdk_path("${AAX_SDK_PATH}")
@@ -91,9 +97,9 @@ set(LEVIA_PLUGIN_SOURCES
 
 # --- Main JUCE Audio Plugin Target ---
 juce_add_plugin(LeviaDigitalCompressor
-    COMPANY_NAME                "Levia Digital"
-    COMPANY_WEBSITE             "https://leviadigital.audio"
-    BUNDLE_ID                   "audio.leviadigital.compressor"
+    COMPANY_NAME                "Levia"
+    COMPANY_WEBSITE             "https://levia.audio"
+    BUNDLE_ID                   "audio.levia.digitalcompressor"
     PLUGIN_MANUFACTURER_CODE    Lvia
     PLUGIN_CODE                 LvDc
     FORMATS                     ${LEVIA_FORMATS}
@@ -121,6 +127,10 @@ target_compile_definitions(LeviaDigitalCompressor
         JUCE_REPORT_JUCE_APP_USAGE=0
         JUCE_MODAL_LOOPS_PERMITTED=0
 )
+
+if (MSVC)
+    target_compile_definitions(LeviaDigitalCompressor PUBLIC NOMINMAX)
+endif()
 
 if (UNIX AND NOT APPLE)
     target_compile_definitions(LeviaDigitalCompressor PUBLIC

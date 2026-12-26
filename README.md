@@ -1,6 +1,6 @@
 # Levia Digital Compressor
 
-**Levia Digital Compressor** is a production-ready, analog-modeled **variable-mu (vari-mu) tube compressor** plugin built with **C++17 & JUCE 8**, inspired by the classic British vari-mu / Royal Compressor lineage (EMI RS124, Altec 436B, Fairchild 6386).
+**Digital Compressor** by **Levia** is a production-ready, analog-modeled **variable-mu (vari-mu) tube compressor** plugin built with **C++17 & JUCE 8**, inspired by the classic British variable-mu tube studio lineage (EMI RS124, Altec 436B, Fairchild 6386).
 
 Engineered for musical bus glue, mastering cohesion, and lush tube character — transparent below 2 dB GR, warm and "expensive" at 3–6 dB GR, and richly saturated when pushed past 8 dB GR.
 
@@ -46,16 +46,16 @@ Engineered for musical bus glue, mastering cohesion, and lush tube character —
 
 ```text
 LeviaDigitalCompressor/
-├── CMakeLists.txt                       # VST3, AU, AAX (optional SDK), Standalone + Tests
+├── CMakeLists.txt                       # VST3, AU, AAX (optional SDK), VST2 (optional SDK), Standalone + Tests
 ├── README.md
-├── docs/
+├── Docs/
 │   ├── PARAMETER_MAPPING.md             # Complete controls -> DSP math reference
 │   ├── BUILD_INSTRUCTIONS.md            # Windows x64, macOS Universal, AAX, Linux & pluginval
 │   ├── DESIGN_NOTES.md                  # Transfer curve & harmonic spectrum comparison
 │   ├── UI_IMPLEMENTATION_NOTES.md       # Vector materials, 3-layer shadows & HiDPI caching
 │   ├── levia_ui_faceplate.png           # Rendered JUCE default hardware faceplate
 │   └── levia_ui_expanded.png            # Rendered JUCE expanded Calibration Bay
-├── presets/                             # XML factory presets (Vocal, Drum Bus, Mix Bus, Mastering, Bass, Parallel Crush)
+├── Presets/                             # XML factory presets (Vocal, Drum Bus, Mix Bus, Mastering, Bass, Parallel Crush)
 ├── Source/
 │   ├── PluginProcessor.h/.cpp
 │   ├── Parameters/
@@ -95,7 +95,7 @@ cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-See [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md) for platform-specific Windows x64, macOS Universal (`arm64;x86_64`), AAX SDK, and `pluginval --strictness-level 10` instructions.
+See [Docs/BUILD_INSTRUCTIONS.md](Docs/BUILD_INSTRUCTIONS.md) for platform-specific Windows x64, macOS Universal (`arm64;x86_64`), AAX SDK, and `pluginval --strictness-level 10` instructions.
 
 ---
 
