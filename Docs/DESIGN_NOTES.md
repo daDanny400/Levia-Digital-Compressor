@@ -1,12 +1,12 @@
-# Design Notes — Vari-Mu Modeling & Harmonic Comparison
+# Design Notes — Vari-Mu Modeling & Harmonic Performance
 
-This document details the analog modeling architecture of **Levia Digital Compressor** and quantitatively compares its transfer curve, release ballistics, bias shift, and harmonic distortion spectrum against the **Royal Compressor** / classic British vari-mu lineage (EMI RS124, Altec 436B, Fairchild 670 / 6386).
+This document details the analog modeling architecture of **Levia Digital Compressor** and quantitatively analyzes its transfer curve, release ballistics, bias shift, and harmonic distortion spectrum across classic British variable-mu tube operating zones (EMI RS124, Altec 436B, Fairchild 670 / 6386).
 
 ---
 
 ## 1. Why Variable-Mu Feels Different from VCA / Optical / FET Compressors
 
-In classic remote-cutoff tubes (`6386` dual-triode used in Fairchild 660/670 and Manley Vari-Mu; `6BA6` pentode used in Altec 436B / EMI RS124 / Royal Compressor), the grid-wire pitch is wound non-uniformly so transconductance $g_m$ decays smoothly and approximately exponentially as negative control-grid bias $V_g$ increases:
+In classic remote-cutoff tubes (`6386` dual-triode used in Fairchild 660/670 and Manley Vari-Mu; `6BA6` pentode used in Altec 436B and EMI RS124), the grid-wire pitch is wound non-uniformly so transconductance $g_m$ decays smoothly and approximately exponentially as negative control-grid bias $V_g$ increases:
 
 $$g_m(V_g) \approx g_{m0}\,\exp\!\left(-\frac{|V_g|}{V_0}\right)$$
 
@@ -19,7 +19,7 @@ This physical law produces three iconic musical behaviors modeled explicitly in 
      - At `+2 dB` excess: **$R_{\text{eff}} = 2.25:1$** (transparent mastering glue)
      - At `+8 dB` excess: **$R_{\text{eff}} = 3.98:1$** (rich bus cohesion)
      - At `+20 dB` excess: **$R_{\text{eff}} = 4.92:1$** (firm tube limiting)
-   - Combined with **Feedback Topology** (default, matching the Royal Compressor / RS124), the closed-loop detector reads the *compressed* signal (`x - GR`), naturally rounding transients and preventing hard over-compression artifacts.
+   - Combined with **Feedback Topology** (default, matching classic RS124 / 6386 vari-mu hardware), the closed-loop detector reads the *compressed* signal (`x - GR`), naturally rounding transients and preventing hard over-compression artifacts.
 
 2. **Dual-Stage Program-Dependent Release + RS124 `HOLD` (`Detector`)**:
    - Real British vari-mu units use a two-capacitor sidechain RC network. Short snare or vocal plosive peaks only charge the fast capacitor (`0.28 × T_release`) and recover quickly, whereas sustained loud passages charge the slow tail capacitor (`75 ms` charge lag, `2.35 × T_release` discharge) so the mix glides out smoothly without pumping.
@@ -36,18 +36,18 @@ This physical law produces three iconic musical behaviors modeled explicitly in 
 
 ---
 
-## 2. Quantitative Harmonic Profile & Comparison to Royal Compressor
+## 2. Quantitative Harmonic Profile Across Operating Zones
 
-The table below reports **actual DFT measurements** from `LeviaDSPTests` (`1 kHz` sine test tone, Model B `RS124 Classic`, `2x` oversampling at `48 kHz` base rate) compared against the target Royal Compressor / vintage RS124 operating zones:
+The table below reports **actual DFT measurements** from `LeviaDSPTests` (`1 kHz` sine test tone, Model B `RS124 Classic`, `2x` oversampling at `48 kHz` base rate) across the three core musical operating zones of vintage vari-mu tube compression:
 
-| Operating Zone | Levia Settings | Measured THD | Measured H2 (Even) | Measured H3 (Odd) | Sonic Character vs. Royal Compressor |
+| Operating Zone | Levia Settings | Measured THD | Measured H2 (Even) | Measured H3 (Odd) | Sonic Character |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **< 2 dB GR (Glue)** | `1.0 dB GR`, `15% Sat` | **0.30%** | `-57.21 dBc` | `-51.49 dBc` | Ultra-clean, open mastering sheen. Matches Royal Compressor Model A low-drive transparency. |
-| **3–6 dB GR (Sweet Spot)** | `5.0 dB GR`, `35% Sat` | **1.21%** | `-42.87 dBc` | `-40.27 dBc` | Warm, expensive bus cohesion. Balanced H2+H3 bloom mirrors the RS124 / Royal Model B sweet spot. |
+| **< 2 dB GR (Glue)** | `1.0 dB GR`, `15% Sat` | **0.30%** | `-57.21 dBc` | `-51.49 dBc` | Ultra-clean, open mastering sheen with transparent low-drive glue. |
+| **3–6 dB GR (Sweet Spot)** | `5.0 dB GR`, `35% Sat` | **1.21%** | `-42.87 dBc` | `-40.27 dBc` | Warm, expensive bus cohesion with balanced H2+H3 tube bloom. |
 | **> 8 dB GR (Pushed)** | `10.0 dB GR`, `75% Sat` | **5.96%** | `-27.96 dBc` | `-27.15 dBc` | Audible, lush asymmetric tube saturation & iron weight without harsh digital clipping. |
 
-### Key Extensions Over the Original Royal Compressor Hardware / Plugin
-While Levia Digital Compressor preserves the iconic one-glance workflow of the Royal Compressor front panel (`INPUT CONTROL`, `MODEL A/B/C`, `RECOVERY 1-6/HOLD`, `AUTOGAIN`, `SATURATION`, `OUTPUT ATTENUATOR`, `DRY/WET`, `TRIM`), the collapsible **Studio Calibration Bay** adds mastering-grade precision controls:
+### Mastering-Grade Studio Calibration Extensions
+While the main hardware faceplate provides an immediate, one-glance vintage vari-mu workflow (`INPUT CONTROL`, `MODEL A/B/C`, `RECOVERY 1-6/HOLD`, `AUTOGAIN`, `SATURATION`, `OUTPUT ATTENUATOR`, `DRY/WET`, `TRIM`), the collapsible **Studio Calibration Bay** adds precision mastering controls:
 - Continuous `Threshold`, `Ratio`, `Attack (0.1–100 ms)`, `Release (50–2000 ms)`, and `Knee (0–24 dB)`
 - `20–500 Hz` 12 dB/oct Sidechain High-Pass Filter (`23.85 dB` measured rejection of `60 Hz` at `250 Hz` HPF)
 - Switchable **Feedback / Feed-Forward** detector topology & **External Sidechain** input

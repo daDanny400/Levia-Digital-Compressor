@@ -9,7 +9,7 @@ This document explains how **Levia Digital Compressor** recreates the reference 
 - **Exact Reference Aspect Ratio**: `1344 × 468` (`2.871795 : 1`), locked via JUCE `ComponentBoundsConstrainer` across resize sizes from `660 px` to `1860 px` wide.
 - **Zero Raster Source Dependencies**: Every faceplate grain line, bevel, screw, scale tick, typography mark, conical metal reflection, cream Bakelite bar knob, VU meter housing, and glass jewel facet is drawn procedurally using JUCE vector paths, gradients, and transforms.
 - **Two-Zone Hardware Layout**:
-  1. **Main Vintage Cream Faceplate** (`PluginEditor`): Exact hardware control layout (`TRIM`, `INPUT CONTROL`, `MODEL A/B/C`, `RECOVERY 1–6 / HOLD`, center `-dB COMPRESSION` fan VU meter, `AUTOGAIN OFF/ON`, `SATURATION 0–100`, `OUTPUT ATTENUATOR (dB)`, `DRY/WET`, `POWER` + LED, amber jewel pilot lamp, clean brushed cream left margin, and bold stacked crownless `LEVIA DIGITAL` / `COMPRESSOR` silkscreen branding on the right side).
+  1. **Main Vintage Cream Faceplate** (`PluginEditor`): Exact hardware control layout (`TRIM`, `INPUT CONTROL`, `MODEL A/B/C`, `RECOVERY 1–6 / HOLD`, center `-dB COMPRESSION` fan VU meter, `AUTOGAIN OFF/ON`, `SATURATION 0–100`, `OUTPUT ATTENUATOR (dB)`, `DRY/WET`, `POWER` + LED, amber jewel pilot lamp, clean brushed cream left margin, and right-side silkscreen branding with bold **`LEVIA`** company mark above regular-weight **`DIGITAL COMPRESSOR`** product text).
   2. **Collapsible Dark-Matched Studio Calibration Bay** (`ExtendedPanelComponent`): Toggled via a discreet engraved bottom-center pull-tab (`CALIBRATION & PRESETS v`) nestled beneath the VU meter bezel. Designed as a darkened visual twin of the main hardware faceplate — smoked-pewter brushed anodized aluminum with matching horizontal micro-grain, vignettes, specular bevels, 4-corner hex socket screws, a chamfered dark crimson outline frame around the 5 Dynamics knobs (`THRESHOLD`, `RATIO`, `ATTACK`, `RELEASE`, `KNEE`), a solid dark beveled crimson plate behind `SC HPF` and `MAKEUP`, crisp radial hardware scale ticks, darkened beveled hardware toolbar buttons/combo selectors, and a recessed stereo `IN / GR / OUT` LED meter bay.
 
 ---
@@ -40,7 +40,7 @@ Because JUCE clips child component painting to `getLocalBounds()`, every facepla
 ### Conical Anisotropic Brushed Metal Knobs (`drawConicalBrushedMetal` & `drawCalibrationMiniKnob`)
 - Models lathed aluminum reflections using 64 angular wedges modulated by $\cos(2(\theta - \theta_{\text{light}}))$ plus a directional top-left cosine bias — creating authentic bright metallic "bowtie" wedges at `~10:30` and `~4:30` with deeper steel troughs at `~1:30` and `~7:30`.
 - Overlaid with subtle radial dome curvature shading, fine concentric lathe micro-grooves, chamfered rim specular bevels, and a recessed crimson pointer groove (`#7C2A28`) with micro-highlight edge.
-- **Main Faceplate**: `INPUT CONTROL` rests inside a beveled royal-crimson outer skirt collar; `OUTPUT ATTENUATOR` sits on a dark gunmetal collar against its beveled solid crimson plate.
+- **Main Faceplate**: `INPUT CONTROL` rests inside a beveled deep-crimson outer skirt collar; `OUTPUT ATTENUATOR` sits on a dark gunmetal collar against its beveled solid crimson plate.
 - **Expanded Calibration Bay (`CalibrationMini` / `DarkHardwareKnob`)**: Uses the identical machined hardware geometry (`0.31 × boundsWidth` visual radius, circular hit-testing, 3-layer cached soft shadows, radial tick scales) in darkened smoked-gunmetal brushed aluminum (`darkMetal = true`) with a dark crimson beveled skirt collar inside the Dynamics outline frame and a dark charcoal collar on the solid dark crimson `SC HPF / MAKEUP` plate.
 
 ### Vintage Cream Bakelite Pointer Knobs (`drawCreamPointerKnob`)
@@ -61,5 +61,5 @@ Because JUCE clips child component painting to `getLocalBounds()`, every facepla
 
 Both views below were generated directly by compiling and running the actual JUCE C++ `LeviaCompressorAudioProcessorEditor` through `Tests/RenderUIPreview.cpp`:
 
-- **Default Hardware Faceplate (`1344 × 468`)**: `docs/levia_ui_faceplate.png`
-- **Expanded Studio Calibration Bay (`1120 × 591`, 4.5 dB active GR)**: `docs/levia_ui_expanded.png`
+- **Default Hardware Faceplate (`1344 × 468`)**: `levia_ui_faceplate.png`
+- **Expanded Studio Calibration Bay (`1120 × 591`, 4.5 dB active GR)**: `levia_ui_expanded.png`

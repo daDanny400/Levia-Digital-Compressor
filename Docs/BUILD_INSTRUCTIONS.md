@@ -86,15 +86,35 @@ ctest --test-dir build -C Release --output-on-failure
 
 ---
 
-## 3. Enabling AAX Format (Windows & macOS)
+## 3. Enabling Optional AAX & Legacy VST2 (`.dll` / `.vst`) Formats
 
-Pass the path to your licensed Avid AAX SDK during CMake configuration:
+Pass the path to your licensed Avid AAX SDK or Steinberg legacy VST2 SDK during CMake configuration:
 
 ```bash
+# AAX (Pro Tools)
 cmake -B build -DCMAKE_BUILD_TYPE=Release \
   -DAAX_SDK_PATH="/path/to/AAX_SDK_2p6p0"
 cmake --build build --config Release --target LeviaDigitalCompressor_AAX --parallel
+
+# Legacy VST2 (.dll on Windows, .vst on macOS) — requires your own Steinberg VST2 SDK
+cmake -B build -DCMAKE_BUILD_TYPE=Release \
+  -DVST2_SDK_PATH="/path/to/VST2_SDK"
+cmake --build build --config Release --target LeviaDigitalCompressor_VST --parallel
 ```
+
+> **Note on Windows `.vst3` vs `.dll`**: Modern VST3 plugins on Windows are compiled PE DLL binaries packaged inside a `.vst3` bundle (`Levia Digital Compressor.vst3/Contents/x86_64-win/Levia Digital Compressor.vst3`). All modern DAWs (FL Studio, Ableton Live, Cubase, Studio One, Reaper, Bitwig, Cakewalk) load `.vst3` natively without any proprietary VST2 SDK.
+
+---
+
+## 3b. Automated GitHub Actions Builds (`.github/workflows/build.yml`)
+
+Push this project to GitHub and `.github/workflows/build.yml` automatically builds and tests release binaries on every push, pull request, manual trigger (`Actions -> Build Levia Digital Compressor -> Run workflow`), or version tag (`git tag v1.0.0 && git push --tags`):
+
+- **Windows x64**: `Levia Digital Compressor.vst3` (and Standalone `.exe`, plus legacy VST2 `.dll` if `VST2_SDK_PATH` is configured)
+- **macOS Universal (`arm64` + `x86_64`)**: `Levia Digital Compressor.vst3`, `Levia Digital Compressor.component` (AU), and Standalone `.app`
+- **Linux x64**: `Levia Digital Compressor.vst3`
+
+Download compiled plugin archives directly from the **Actions -> Artifacts** tab or from the **Releases** page on version tags.
 
 ---
 
