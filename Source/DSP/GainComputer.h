@@ -23,8 +23,47 @@ namespace LeviaDSP
                            LeviaParams::TubeModel model,
                            LeviaParams::DetectorTopology topology) noexcept;
 
-        double computeGainReductionDb(double detectorLevelDb) const noexcept;
-        double getEffectiveRatioAtExcess(double excessDb) const noexcept;
+        inline double getEffectiveRatioAtExcess(double excessDb) const noexcept
+        {
+            if (excessDb <= 0.0)
+                return 1.0;
+
+            const double progress = fastTanh(excessDb * invCurveScale);
+            const double rEff = 1.0 + (ratioMax - 1.0) * (0.12 + 0.88 * progress);
+            return clamp(rEff, 1.0, 20.0);
+        }
+
+        inline double computeGainReductionDb(double detectorLevelDb) const noexcept
+        {
+            const double diff = detectorLevelDb - threshold;
+
+            double excess = 0.0;
+            if (effKnee > 0.05)
+            {
+                if (diff <= -halfKnee)
+                    return 0.0;
+                if (diff < halfKnee)
+                {
+                    const double t = diff + halfKnee;
+                    excess = (t * t) * invTwoEffKnee;
+                }
+                else
+                {
+                    excess = diff;
+                }
+            }
+            else
+            {
+                if (diff <= 0.0)
+                    return 0.0;
+                excess = diff;
+            }
+
+            const double effRatio = getEffectiveRatioAtExcess(excess);
+            const double slope    = 1.0 - (1.0 / effRatio);
+            return clamp(excess * slope * feedbackBoost, 0.0, 30.0);
+        }
+
         double estimateStaticGrDb(double inputDriveDb, double trimDb) const noexcept;
 
     private:

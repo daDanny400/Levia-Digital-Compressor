@@ -14,6 +14,17 @@ LeviaCompressorAudioProcessor::LeviaCompressorAudioProcessor()
     cacheParameterPointers();
 }
 
+LeviaCompressorAudioProcessor::~LeviaCompressorAudioProcessor()
+{
+    cancelPendingUpdate();
+    undoManager.clearUndoHistory();
+}
+
+void LeviaCompressorAudioProcessor::handleAsyncUpdate()
+{
+    setLatencySamples(pendingLatencySamples.load(std::memory_order_relaxed));
+}
+
 void LeviaCompressorAudioProcessor::cacheParameterPointers()
 {
     using namespace LeviaParams;
@@ -97,12 +108,13 @@ void LeviaCompressorAudioProcessor::prepareToPlay(double sampleRate, int samples
     feedbackPrevL = 0.0;
     feedbackPrevR = 0.0;
 
-    // Report initial latency for selected oversampling mode
+    // Report initial latency for selected oversampling mode (safe on setup thread)
     const auto osMode = static_cast<LeviaParams::OversamplingMode>(
         static_cast<int>(std::lround(pOversampling->load(std::memory_order_relaxed))));
     oversampler.setMode(osMode);
 
     lastReportedLatency = static_cast<int>(std::lround(oversampler.getLatencySamples()));
+    pendingLatencySamples.store(lastReportedLatency, std::memory_order_relaxed);
     setLatencySamples(lastReportedLatency);
 }
 
@@ -224,7 +236,10 @@ void LeviaCompressorAudioProcessor::processSubBlock(juce::AudioBuffer<float>& ma
     if (reportedLat != lastReportedLatency)
     {
         lastReportedLatency = reportedLat;
-        setLatencySamples(reportedLat);
+        pendingLatencySamples.store(reportedLat, std::memory_order_relaxed);
+        // Never call setLatencySamples() / updateHostDisplay() synchronously on the audio thread!
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+            triggerAsyncUpdate();
     }
 
     detector.setParameters(attackValMs, releaseValMs, scHpfValHz, tubeModel, holdOn);
@@ -368,26 +383,9 @@ void LeviaCompressorAudioProcessor::processSubBlock(juce::AudioBuffer<float>& ma
     // --- 6. Output Stage (Auto Makeup, Manual Output, Latency-Aligned Dry/Wet, Limiter, Unity Bypass) ---
     double blockOutPeakL = 0.0;
     double blockOutPeakR = 0.0;
-
-    for (int i = 0; i < numSamples; ++i)
-    {
-        double outL = 0.0;
-        double outR = 0.0;
-        outputStage.processStereoSample(dryL[i], dryR[i],
-                                        wrkL[i], wrkR[i],
-                                        grScratch[static_cast<size_t>(i)],
-                                        outL, outR);
-
-        if (!std::isfinite(outL)) outL = 0.0;
-        if (!std::isfinite(outR)) outR = 0.0;
-
-        blockOutPeakL = std::max(blockOutPeakL, std::abs(outL));
-        blockOutPeakR = std::max(blockOutPeakR, std::abs(outR));
-
-        mainL[i] = static_cast<float>(outL);
-        if (!isMono)
-            mainR[i] = static_cast<float>(outR);
-    }
+    outputStage.processStereoBlock(dryL, dryR, wrkL, wrkR, grScratch.data(),
+                                   mainL, mainR, isMono, numSamples,
+                                   blockOutPeakL, blockOutPeakR);
 
     // --- 7. Update Lock-Free Metering Telemetry ---
     meterGrDb.store(powerOn ? static_cast<float>(blockMaxGrDb) : 0.0f, std::memory_order_relaxed);

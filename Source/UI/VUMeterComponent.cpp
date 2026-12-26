@@ -163,7 +163,7 @@ namespace LeviaUI
 
         const int imgW = std::max(1, static_cast<int>(std::ceil(static_cast<float>(w) * scale)));
         const int imgH = std::max(1, static_cast<int>(std::ceil(static_cast<float>(h) * scale)));
-        cachedStaticLayer = juce::Image(juce::Image::ARGB, imgW, imgH, true);
+        cachedStaticLayer = juce::Image(juce::Image::ARGB, imgW, imgH, true, juce::SoftwareImageType());
         cachedScale = scale;
         cachedPower = powerOn;
 
@@ -180,47 +180,72 @@ namespace LeviaUI
         g.setColour(Palette::crimsonBase);
         g.drawEllipse(cx - pinR, cy - pinR, pinR * 2.0f, pinR * 2.0f, std::max(1.5f, R * 0.020f));
 
-        // --- 2. Soft Physical Shadow Beneath Bold Crimson Meter Ring ---
-        LeviaLookAndFeel::drawSoftCircularShadow(g, cx, cy, R * 1.005f, 0.52f, 0.65f);
+        // --- 2. Unclipped Overhead-Aligned Soft Shadow Beneath Bold Crimson Meter Ring ---
+        LeviaLookAndFeel::drawSoftCircularShadow(g, cx, cy, R * 1.002f, 0.72f, 0.68f, 1.24f);
 
-        // --- 3. Bold 3D-Beveled Crimson Circular Bezel Ring ---
-        juce::ColourGradient ringGrad(Palette::crimsonHighlight, cx - R * 0.7f, cy - R * 0.7f,
-                                      Palette::crimsonDark,      cx + R * 0.75f, cy + R * 0.75f, false);
-        ringGrad.addColour(0.45, Palette::crimsonBase);
+        // --- 3. Bold Smoothly Overhead-Lit Crimson Circular Bezel Ring ---
+        juce::ColourGradient ringGrad(juce::Colour(0xFF963634), cx, cy - R * 0.88f,
+                                      juce::Colour(0xFF471312), cx, cy + R * 1.05f, true);
+        ringGrad.addColour(0.48, Palette::crimsonBase);
+        ringGrad.addColour(0.84, Palette::crimsonDark);
         g.setGradientFill(ringGrad);
         g.fillEllipse(cx - R, cy - R, R * 2.0f, R * 2.0f);
 
-        // Subtle specular rim around crimson ring
-        juce::ColourGradient ringRim(juce::Colours::white.withAlpha(0.24f), cx - R, cy - R,
-                                     juce::Colours::black.withAlpha(0.35f), cx + R, cy + R, false);
+        // Subtle overhead specular rim around crimson ring
+        juce::ColourGradient ringRim(juce::Colours::white.withAlpha(0.22f), cx, cy - R,
+                                     juce::Colours::black.withAlpha(0.42f), cx, cy + R, false);
         g.setGradientFill(ringRim);
-        g.drawEllipse(cx - R + 0.8f, cy - R + 0.8f, (R - 0.8f) * 2.0f, (R - 0.8f) * 2.0f, 1.3f);
+        g.drawEllipse(cx - R + 0.8f, cy - R + 0.8f, (R - 0.8f) * 2.0f, (R - 0.8f) * 2.0f, 1.2f);
 
-        // --- 4. Fan-Shaped Black Bakelite Meter Housing + Cast Shadow onto Crimson Ring ---
-        const juce::Path housingPath = buildBakeliteHousingPath(cx, cy, R);
-
-        // Multi-layer soft cast shadow under Bakelite housing (top-left light -> down-right)
-        for (int s = 3; s >= 1; --s)
+        // Crisp high-rim studio light reflection arc along upper-left & top crest of the crimson ring
         {
-            const float f = static_cast<float>(s);
-            juce::Path sh = housingPath;
-            sh.applyTransform(juce::AffineTransform::translation(R * 0.020f * f, R * 0.032f * f));
-            g.setColour(juce::Colour(0xFF140808).withAlpha(0.16f + 0.06f * (4.0f - f)));
-            g.fillPath(sh);
+            juce::Path ringGlint;
+            const float gR = R - 1.0f;
+            ringGlint.addCentredArc(cx, cy, gR, gR, 0.0f,
+                                    juce::degreesToRadians(-52.0f), juce::degreesToRadians(24.0f), true);
+            juce::ColourGradient gGrad(juce::Colour(0xFFFFF8EE).withAlpha(0.48f), cx - gR * 0.25f, cy - gR * 0.94f,
+                                       juce::Colours::transparentWhite, cx + gR * 0.58f, cy - gR * 0.35f, true);
+            g.setGradientFill(gGrad);
+            g.strokePath(ringGlint, juce::PathStrokeType(std::max(1.2f, R * 0.015f),
+                                                         juce::PathStrokeType::curved,
+                                                         juce::PathStrokeType::rounded));
         }
 
-        // Matte black Bakelite body with realistic top-left lighting gradient
-        juce::ColourGradient bodyGrad(juce::Colour(0xFF42413F), cx - R * 0.55f, cy - R * 0.65f,
-                                      juce::Colour(0xFF181817), cx + R * 0.55f, cy + R * 0.70f, false);
+        // --- 4. Fan-Shaped Black Bakelite Meter Housing + True Gaussian Cast Shadow onto Crimson Ring ---
+        const juce::Path housingPath = buildBakeliteHousingPath(cx, cy, R);
+
+        // Silky Gaussian-blurred cast shadow under Bakelite housing (zero stepped shadow echoes)
+        LeviaLookAndFeel::drawSoftPathShadow(g, housingPath, 0.82f, std::max(3.5f, R * 0.055f),
+                                             R * 0.008f, R * 0.042f);
+
+        // Matte black Bakelite body with smooth overhead studio softbox dome shading
+        juce::ColourGradient bodyGrad(juce::Colour(0xFF43413E), cx, cy - R * 0.78f,
+                                      juce::Colour(0xFF131312), cx, cy + R * 0.92f, true);
         bodyGrad.addColour(0.55, Palette::meterHousing);
         g.setGradientFill(bodyGrad);
         g.fillPath(housingPath);
 
         // Tactile Bakelite beveled rim highlight
-        juce::ColourGradient housingRim(juce::Colours::white.withAlpha(0.26f), cx - R * 0.6f, cy - R * 0.7f,
-                                        juce::Colours::black.withAlpha(0.55f), cx + R * 0.6f, cy + R * 0.7f, false);
+        juce::ColourGradient housingRim(juce::Colours::white.withAlpha(0.24f), cx, cy - R * 0.80f,
+                                        juce::Colours::black.withAlpha(0.62f), cx, cy + R * 0.82f, false);
         g.setGradientFill(housingRim);
         g.strokePath(housingPath, juce::PathStrokeType(std::max(1.2f, R * 0.015f)));
+
+        // Subtle satin light reflections catching the upper-left and upper-right high shoulders of the Bakelite casing
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            g.reduceClipRegion(housingPath);
+
+            juce::ColourGradient shL(juce::Colour(0xFFFFFBF2).withAlpha(0.28f), cx - R * 0.62f, cy - R * 0.56f,
+                                     juce::Colours::transparentWhite, cx - R * 0.12f, cy - R * 0.25f, true);
+            g.setGradientFill(shL);
+            g.strokePath(housingPath, juce::PathStrokeType(std::max(2.0f, R * 0.024f)));
+
+            juce::ColourGradient shR(juce::Colour(0xFFFFFBF2).withAlpha(0.18f), cx + R * 0.62f, cy - R * 0.56f,
+                                     juce::Colours::transparentWhite, cx + R * 0.12f, cy - R * 0.25f, true);
+            g.setGradientFill(shR);
+            g.strokePath(housingPath, juce::PathStrokeType(std::max(1.8f, R * 0.020f)));
+        }
 
         // Subtle curved step dividing upper window bezel from lower solid Bakelite chin
         {
@@ -470,11 +495,11 @@ namespace LeviaUI
                 g.fillEllipse(dx - dotR, dy - dotR, dotR * 2.0f, dotR * 2.0f);
             }
 
-            // Subtle curved protective glass sheen across top-left of window
-            juce::ColourGradient glassSpec(juce::Colours::white.withAlpha(0.14f), cx - R * 0.35f, cy - R * 0.62f,
-                                           juce::Colours::white.withAlpha(0.0f),  cx + R * 0.20f, cy - R * 0.10f, false);
+            // Subtle curved protective glass corner reflection across upper-left arch of window
+            juce::ColourGradient glassSpec(juce::Colour(0xFFFFFCF5).withAlpha(0.20f), cx - R * 0.42f, cy - R * 0.62f,
+                                           juce::Colours::white.withAlpha(0.0f),      cx + R * 0.18f, cy - R * 0.14f, false);
             g.setGradientFill(glassSpec);
-            g.fillEllipse(cx - R * 0.58f, cy - R * 0.66f, R * 0.92f, R * 0.42f);
+            g.fillEllipse(cx - R * 0.62f, cy - R * 0.68f, R * 0.90f, R * 0.40f);
         }
     }
 } // namespace LeviaUI

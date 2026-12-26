@@ -37,7 +37,7 @@ Engineered for musical bus glue, mastering cohesion, and lush tube character —
 
 ### Hardware-Faithful Vector UI & Studio Workflow
 - **100% Vector JUCE Rendering** with HiDPI-cached 3-layer directional soft shadows, soft overhead ceiling-light background gradient on both main and expanded faceplates, anisotropic conical brushed metal knobs, self-shadowed vintage Bakelite bar-pointer knobs, recessed backlit analog VU meter with 2nd-order spring-damper needle ballistics, and ruby-crimson power status LED.
-- **Embedded Cross-Platform Geometric Typography (SIL OFL 1.1)**: Embeds `Outfit-Bold.ttf` (headers & `LEVIA` wordmark) and `Outfit-Regular.ttf` (subtitles, scale numerals, & toolbar text) directly into the plugin binary via `juce_add_binary_data` so every machine renders the exact same refined geometric typography with zero external or commercial font dependencies.
+- **Embedded Cross-Platform Geometric Typography (SIL OFL 1.1)**: Embeds `Outfit-SemiBold.ttf` (headers & `LEVIA` wordmark) and `Outfit-Light.ttf` (subtitles, scale numerals, & toolbar text) directly into the plugin binary via `juce_add_binary_data` so every machine renders the exact same refined geometric typography with zero external or commercial font dependencies.
 - **Aspect-Locked Resizable Window** maintaining razor-sharp vector clarity at any scale.
 - **Collapsible Studio Calibration Bay**: Factory Preset Browser with tag filtering (`Vocal`, `Drum Bus`, `Mix Bus`, `Mastering`, `Bass`, `Parallel Crush`), **A/B Comparison**, **Parameter Undo/Redo**, extended controls, and stereo Input / GR / Output LED bar meters.
 
@@ -58,7 +58,7 @@ LeviaDigitalCompressor/
 │   ├── levia_ui_faceplate.png           # Rendered JUCE default hardware faceplate
 │   └── levia_ui_expanded.png            # Rendered JUCE expanded Calibration Bay
 ├── Presets/                             # XML factory presets (Vocal, Drum Bus, Mix Bus, Mastering, Bass, Parallel Crush)
-├── Resources/Fonts/                     # Embedded SIL OFL 1.1 geometric Bold & Regular fonts (Outfit)
+├── Resources/Fonts/                     # Embedded SIL OFL 1.1 geometric SemiBold & Light fonts (Outfit)
 ├── Source/
 │   ├── PluginProcessor.h/.cpp
 │   ├── Parameters/

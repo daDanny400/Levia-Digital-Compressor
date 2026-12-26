@@ -95,13 +95,13 @@ set(LEVIA_PLUGIN_SOURCES
     ${LEVIA_UI_SOURCES}
 )
 
-# --- Embedded Geometric Sans Fonts (Outfit Bold & Regular, SIL OFL 1.1) ---
+# --- Embedded Geometric Sans Fonts (Outfit SemiBold & Light, SIL OFL 1.1) ---
 juce_add_binary_data(LeviaFontData
     HEADER_NAME LeviaFontData.h
     NAMESPACE   LeviaFontData
     SOURCES
-        Resources/Fonts/Outfit-Bold.ttf
-        Resources/Fonts/Outfit-Regular.ttf
+        Resources/Fonts/Outfit-SemiBold.ttf
+        Resources/Fonts/Outfit-Light.ttf
 )
 set_target_properties(LeviaFontData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 

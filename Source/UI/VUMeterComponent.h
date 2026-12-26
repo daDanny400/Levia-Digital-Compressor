@@ -34,6 +34,7 @@ namespace LeviaUI
 
         void paint(juce::Graphics& g) override;
         void resized() override;
+        void clearCache() noexcept { cachedStaticLayer = {}; }
 
     private:
         void rebuildStaticCache(float scale);

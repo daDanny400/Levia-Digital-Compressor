@@ -188,4 +188,99 @@ namespace LeviaDSP
             outR = (1.0 - active) * dryR + active * procR;
         }
     }
+
+    void OutputStage::processStereoBlock(const double* dryL, const double* dryR,
+                                         const double* wetL, const double* wetR,
+                                         const double* grDb,
+                                         float* mainL, float* mainR,
+                                         bool isMono,
+                                         int numSamples,
+                                         double& outPeakL, double& outPeakR) noexcept
+    {
+        double pkL = 0.0;
+        double pkR = 0.0;
+
+        // Fast specialized path when Power is settled ON and Dry/Wet is settled at 100% Wet
+        const bool fastFullWet = (powerRampTarget >= 1.0 && powerRampCurrent >= 1.0)
+                              && (wetMixSmoother.isSettled() && wetMixSmoother.getCurrent() >= 0.999999);
+
+        if (fastFullWet)
+        {
+            int wIdx = delayWriteIdx;
+            double slowGr = slowGrTrackDb;
+            const double slowCoeff = slowGrTrackCoeff;
+            const bool doAuto = autoGainOn;
+            const bool doLim  = limiterOn;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                // Keep dry delay ring warm for instant click-free Dry/Wet automation
+                dryDelayBuf[0][static_cast<size_t>(wIdx)] = dryL[i];
+                dryDelayBuf[1][static_cast<size_t>(wIdx)] = dryR[i];
+                wIdx = (wIdx + 1) & (kMaxDelayBuffer - 1);
+
+                slowGr = grDb[i] + slowCoeff * (slowGr - grDb[i]);
+
+                double targetAutoDb = 0.0;
+                if (doAuto)
+                {
+                    const double effectiveGrComp = 0.35 * staticEstGrDb + 0.65 * slowGr;
+                    targetAutoDb = clamp(-driveTotalDb + effectiveGrComp, -24.0, 24.0);
+                }
+
+                autoGainDbSmoother.setTarget(targetAutoDb);
+                autoGainDbState = autoGainDbSmoother.getNext();
+
+                const double totalDb = manualGainDbSmoother.getNext() + autoGainDbState;
+                if (std::abs(totalDb - lastTotalGainDb) > 1.0e-7)
+                {
+                    lastTotalGainDb  = totalDb;
+                    lastTotalGainLin = fastDbToGain(totalDb);
+                }
+
+                double oL = wetL[i] * lastTotalGainLin;
+                double oR = wetR[i] * lastTotalGainLin;
+
+                if (doLim)
+                    applySafetyLimiter(oL, oR);
+
+                if (!std::isfinite(oL)) oL = 0.0;
+                if (!std::isfinite(oR)) oR = 0.0;
+
+                pkL = std::max(pkL, std::abs(oL));
+                pkR = std::max(pkR, std::abs(oR));
+
+                mainL[i] = static_cast<float>(oL);
+                if (!isMono)
+                    mainR[i] = static_cast<float>(oR);
+            }
+
+            delayWriteIdx = wIdx;
+            slowGrTrackDb = flushDenormal(slowGr);
+            outPeakL = pkL;
+            outPeakR = pkR;
+            return;
+        }
+
+        // General path: handles parallel Dry/Wet delay interpolation and 10 ms Power crossfade
+        for (int i = 0; i < numSamples; ++i)
+        {
+            double oL = 0.0;
+            double oR = 0.0;
+            processStereoSample(dryL[i], dryR[i], wetL[i], wetR[i], grDb[i], oL, oR);
+
+            if (!std::isfinite(oL)) oL = 0.0;
+            if (!std::isfinite(oR)) oR = 0.0;
+
+            pkL = std::max(pkL, std::abs(oL));
+            pkR = std::max(pkR, std::abs(oR));
+
+            mainL[i] = static_cast<float>(oL);
+            if (!isMono)
+                mainR[i] = static_cast<float>(oR);
+        }
+
+        outPeakL = pkL;
+        outPeakR = pkR;
+    }
 } // namespace LeviaDSP

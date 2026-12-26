@@ -13,11 +13,12 @@
 #include <array>
 #include <vector>
 
-class LeviaCompressorAudioProcessor : public juce::AudioProcessor
+class LeviaCompressorAudioProcessor : public juce::AudioProcessor,
+                                      private juce::AsyncUpdater
 {
 public:
     LeviaCompressorAudioProcessor();
-    ~LeviaCompressorAudioProcessor() override = default;
+    ~LeviaCompressorAudioProcessor() override;
 
     // --- JUCE AudioProcessor Overrides ---
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
@@ -73,8 +74,9 @@ private:
                          int numSamples) noexcept;
 
     void cacheParameterPointers();
+    void handleAsyncUpdate() override;
 
-    juce::UndoManager undoManager;
+    juce::UndoManager undoManager { 10000, 15 };
     juce::AudioProcessorValueTreeState apvts;
     Levia::PresetManager presetManager;
 
@@ -124,6 +126,7 @@ private:
     int                       maxPreparedBlockSize = 512;
     double                    currentSampleRate    = 48000.0;
     int                       lastReportedLatency  = -1;
+    std::atomic<int>          pendingLatencySamples { 0 };
 
     // Feedback state (previous sample stereo compressed output)
     double feedbackPrevL = 0.0;

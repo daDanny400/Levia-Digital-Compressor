@@ -40,46 +40,6 @@ namespace LeviaDSP
         feedbackBoost = (detTopology == LeviaParams::DetectorTopology::Feedback) ? 1.45 : 1.0;
     }
 
-    double GainComputer::getEffectiveRatioAtExcess(double excessDb) const noexcept
-    {
-        if (excessDb <= 0.0)
-            return 1.0;
-
-        const double progress = fastTanh(excessDb * invCurveScale);
-        const double minSlope = 0.12;
-        const double rEff = 1.0 + (ratioMax - 1.0) * (minSlope + (1.0 - minSlope) * progress);
-        return clamp(rEff, 1.0, 20.0);
-    }
-
-    double GainComputer::computeGainReductionDb(double detectorLevelDb) const noexcept
-    {
-        const double diff = detectorLevelDb - threshold;
-
-        double excess = 0.0;
-        if (effKnee > 0.05)
-        {
-            if (diff <= -halfKnee)
-                return 0.0;
-            else if (diff < halfKnee)
-            {
-                const double t = diff + halfKnee;
-                excess = (t * t) * invTwoEffKnee;
-            }
-            else
-                excess = diff;
-        }
-        else
-        {
-            if (diff <= 0.0)
-                return 0.0;
-            excess = diff;
-        }
-
-        const double effRatio = getEffectiveRatioAtExcess(excess);
-        const double slope    = 1.0 - (1.0 / effRatio);
-        return clamp(excess * slope * feedbackBoost, 0.0, 30.0);
-    }
-
     double GainComputer::estimateStaticGrDb(double inputDriveDb, double trimDb) const noexcept
     {
         const double nominalIn = -18.0 + inputDriveDb + trimDb;

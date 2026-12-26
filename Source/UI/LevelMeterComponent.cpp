@@ -102,6 +102,9 @@ namespace LeviaUI
         g.setColour(Palette::crimsonDarkHi.withAlpha(0.85f));
         g.drawRoundedRectangle(b, 5.0f, 1.3f);
 
+        // Crisp subtle high-corner specular reflection on the meter frame bezel
+        LeviaLookAndFeel::drawHighCornerReflection(g, b, 5.0f, 0.30f, true);
+
         auto inner = b.reduced(6.0f, 4.0f);
         const float lblH = 13.0f;
         auto lblRow = inner.removeFromBottom(lblH);

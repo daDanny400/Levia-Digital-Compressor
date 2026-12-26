@@ -60,7 +60,7 @@ namespace LeviaUI
     {
         BigSilverInput  = 0, // Brushed conical silver + burgundy skirt + crimson line
         BigSilverOutput = 1, // Brushed conical silver + recessed dark collar + crimson line
-        CreamPointer    = 2, // Vintage ivory cylindrical base + raised bar pointer + crimson stripe
+        CreamPointer    = 2, // Sculpted circular satin-ivory Bakelite knob with recessed crimson pointer
         SmallSilver     = 3, // Knurled/machined small silver cap (AUTOGAIN / DRY-WET)
         TrimScrew       = 4, // Recessed slotted silver calibration screw pot
         CalibrationMini = 5  // Dark anodized studio mini knob for Extended Bay
@@ -70,17 +70,17 @@ namespace LeviaUI
 
     /**
      * Custom vector LookAndFeel implementing photorealistic vintage hardware rendering:
-     *  - Top-left directional light source (-128 deg) across all bevels & shadows
-     *  - Multi-layer cached HiDPI soft shadows (ambient occlusion + umbra + diffused penumbra)
+     *  - Smooth C-infinity overhead studio softbox lighting across main & expanded faceplates
+     *  - Multi-layer cached HiDPI Gaussian soft shadows (ambient occlusion + umbra + penumbra)
      *  - Anisotropic conical brushed aluminum shaders
-     *  - Vintage cream Bakelite bar-pointer knobs with self-shadowing
-     *  - Recessed wells, hex screws, rack slots, and amber jewel pilot lamp
+     *  - Sculpted circular satin-ivory Bakelite knobs with recessed crimson pointer inlays
+     *  - Recessed wells, hex screws, rack slots, and ruby-crimson power indicator LED
      */
     class LeviaLookAndFeel : public juce::LookAndFeel_V4
     {
     public:
         LeviaLookAndFeel();
-        ~LeviaLookAndFeel() override = default;
+        ~LeviaLookAndFeel() override;
 
         void drawRotarySlider(juce::Graphics& g,
                               int x, int y, int width, int height,
@@ -104,16 +104,46 @@ namespace LeviaUI
         juce::Font getLabelFont(juce::Label& label) override;
         juce::Font getPopupMenuFont() override;
 
-        // --- Hardware Drawing Primitives (pure vector + cached shadows) ---
+        // --- Hardware Drawing Primitives (pure vector + cached software shadows/discs) ---
+        static void renderBrushedMetalLighting(juce::Image& target,
+                                               bool darkFaceplate,
+                                               bool isLowerDrawer = false);
+
         static void drawSoftCircularShadow(juce::Graphics& g,
                                            float cx, float cy, float radius,
                                            float intensity = 1.0f,
-                                           float heightScale = 1.0f);
+                                           float heightScale = 1.0f,
+                                           float maxExtentFactor = 1.54f);
+
+        static void drawSoftRoundedRectShadow(juce::Graphics& g,
+                                              juce::Rectangle<float> rect,
+                                              float cornerRadius,
+                                              float intensity = 0.72f,
+                                              float blurRadius = 8.0f,
+                                              float offsetX = 0.0f,
+                                              float offsetY = 4.5f);
+
+        static void drawSoftPathShadow(juce::Graphics& g,
+                                       const juce::Path& path,
+                                       float intensity = 0.76f,
+                                       float blurRadius = 7.0f,
+                                       float offsetX = 0.0f,
+                                       float offsetY = 4.0f);
+
+        /** Subtle studio softbox light reflection hugging the high rounded corner(s) of plates/buttons/frames. */
+        static void drawHighCornerReflection(juce::Graphics& g,
+                                             juce::Rectangle<float> rect,
+                                             float cornerRadius,
+                                             float intensity = 0.34f,
+                                             bool bothTopCorners = true);
 
         static void drawConicalBrushedMetal(juce::Graphics& g,
                                             float cx, float cy, float radius,
                                             bool addLatheGrooves = true,
                                             bool darkMetal = false);
+
+        static void drawSmallSilverKnob(juce::Graphics& g, float cx, float cy, float radius,
+                                        float angleRad, bool isToggleMode);
 
         static void drawCornerRackSlot(juce::Graphics& g, float cx, float cy, float w, float h);
         static void drawHexSocketScrew(juce::Graphics& g, float cx, float cy, float radius);
@@ -121,25 +151,30 @@ namespace LeviaUI
         static void drawPowerLed(juce::Graphics& g, float cx, float cy, float radius, bool isOn);
 
         /**
-         * Returns the embedded SIL OFL 1.1 geometric Bold (bold=true) or Regular (bold=false) typeface
+         * Returns the embedded SIL OFL 1.1 geometric SemiBold (bold=true) or Light (bold=false) typeface
          * compiled directly into the plugin binary for consistent typography on every platform.
          */
         static juce::Font makeHardwareFont(float heightPx, bool bold = true);
+
+        struct SharedRenderResources;
 
     private:
         void drawBigSilverKnob(juce::Graphics& g, float cx, float cy, float radius,
                                float angleRad, bool crimsonSkirt);
         void drawCreamPointerKnob(juce::Graphics& g, float cx, float cy, float radius,
                                   float angleRad);
-        void drawSmallSilverKnob(juce::Graphics& g, float cx, float cy, float radius,
-                                 float angleRad, bool isToggleMode);
         void drawTrimScrewKnob(juce::Graphics& g, float cx, float cy, float radius,
                                float angleRad);
         void drawCalibrationMiniKnob(juce::Graphics& g, float cx, float cy, float radius,
                                      float sliderPos, float startAngle, float endAngle, float angleRad,
                                      bool onCrimsonPlate);
 
-        // HiDPI cached circular shadow stamps for ultra-fast smooth rendering
-        static juce::Image getOrCreateShadowStamp(int radiusPx, float heightScale);
+        // HiDPI cached software shadow & brushed-metal disc stamps (owned by SharedResourcePointer; zero globals!)
+        static juce::Image getOrCreateShadowStamp(int radiusPx, float heightScale, float maxExtentFactor);
+        static juce::Image getOrCreateBrushedMetalDisc(int radiusPx, bool addLatheGrooves, bool darkMetal);
+
+        // Lifetime-managed shared cache: releases ALL Typefaces & Images immediately when the last editor closes
+        // (strictly BEFORE DLL_PROCESS_DETACH / shutdownJuce_GUI — eliminates DAW-close hangs & freezes!)
+        juce::SharedResourcePointer<SharedRenderResources> sharedResources;
     };
 } // namespace LeviaUI

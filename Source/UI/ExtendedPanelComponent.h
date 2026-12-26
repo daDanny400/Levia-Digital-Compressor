@@ -28,8 +28,9 @@ namespace LeviaUI
         void paint(juce::Graphics& g) override;
         void resized() override;
 
-        void tickMeters(float dtSec);
+        bool tickMeters(float dtSec);
         void refreshPresetControls();
+        void detachAndClear();
 
     private:
         /** Circular hit-tested knob slider giving unclipped room for 3-layer soft drop shadows. */

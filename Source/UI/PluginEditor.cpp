@@ -89,15 +89,8 @@ void LeviaCompressorAudioProcessorEditor::AutoGainSwitchComponent::paintButton(
     const float h = static_cast<float>(getHeight());
     const float angle = getToggleState() ? juce::degreesToRadians(32.0f) : juce::degreesToRadians(-32.0f);
 
-    // Reuse our exact SmallSilver LookAndFeel renderer by creating a lightweight dummy slider state
-    juce::Slider dummy;
-    dummy.getProperties().set(LeviaUI::kKnobStyleProp, static_cast<int>(LeviaUI::KnobStyle::SmallSilver));
-    dummy.getProperties().set("ExplicitAngleRad", angle);
-    lookAndFeelRef.drawRotarySlider(g, 0, 0, static_cast<int>(w), static_cast<int>(h),
-                                    getToggleState() ? 1.0f : 0.0f,
-                                    juce::degreesToRadians(-32.0f),
-                                    juce::degreesToRadians(32.0f),
-                                    dummy);
+    // Draw directly without allocating a temporary juce::Slider on every paint
+    LeviaUI::LeviaLookAndFeel::drawSmallSilverKnob(g, w * 0.5f, h * 0.5f, std::min(w, h) * 0.31f, angle, true);
 }
 
 void LeviaCompressorAudioProcessorEditor::DrawerToggleTab::paintButton(
@@ -106,18 +99,24 @@ void LeviaCompressorAudioProcessorEditor::DrawerToggleTab::paintButton(
     auto b = getLocalBounds().toFloat().reduced(1.0f);
     const bool open = getToggleState();
 
-    // Ultra-clean recessed warm-taupe engraved pill matching the vintage cream faceplate
-    juce::Colour bg = isHover ? juce::Colour(0xFFCBC4B6) : juce::Colour(0xFFD6D0C2);
-    if (isDown) bg = juce::Colour(0xFFBFB8A9);
+    // Translucent recessed anodized pill blending smoothly into the shadowed bottom center of the faceplate
+    juce::Colour bg = isHover ? juce::Colour(0xFF282520).withAlpha(0.18f)
+                              : juce::Colour(0xFF282520).withAlpha(0.10f);
+    if (isDown)
+        bg = juce::Colour(0xFF282520).withAlpha(0.24f);
 
-    g.setColour(bg.withAlpha(isHover ? 0.92f : 0.65f));
-    g.fillRoundedRectangle(b, b.getHeight() * 0.45f);
+    const float cr = b.getHeight() * 0.45f;
+    g.setColour(bg);
+    g.fillRoundedRectangle(b, cr);
 
-    g.setColour(juce::Colour(0xFF9C9587).withAlpha(isHover ? 0.85f : 0.48f));
-    g.drawRoundedRectangle(b, b.getHeight() * 0.45f, 0.9f);
+    g.setColour(juce::Colour(0xFF3E3A33).withAlpha(isHover ? 0.55f : 0.30f));
+    g.drawRoundedRectangle(b, cr, 0.85f);
+
+    if (!isDown)
+        LeviaUI::LeviaLookAndFeel::drawHighCornerReflection(g, b, cr, isHover ? 0.36f : 0.24f, true);
 
     g.setFont(LeviaUI::LeviaLookAndFeel::makeHardwareFont(std::max(8.0f, b.getHeight() * 0.58f), false));
-    g.setColour(isHover ? LeviaUI::Palette::crimsonBase : LeviaUI::Palette::inkMuted);
+    g.setColour(isHover ? LeviaUI::Palette::crimsonBase : LeviaUI::Palette::inkDark.withAlpha(0.74f));
     g.drawText(open ? "HIDE CALIBRATION ^" : "CALIBRATION & PRESETS v",
                b, juce::Justification::centred, false);
 }
@@ -129,7 +128,6 @@ void LeviaCompressorAudioProcessorEditor::DrawerToggleTab::paintButton(
 LeviaCompressorAudioProcessorEditor::LeviaCompressorAudioProcessorEditor(LeviaCompressorAudioProcessor& proc)
     : AudioProcessorEditor(&proc),
       processor(proc),
-      autoGainSwitch(lookAndFeel),
       extendedPanel(proc)
 {
     setLookAndFeel(&lookAndFeel);
@@ -244,15 +242,34 @@ LeviaCompressorAudioProcessorEditor::LeviaCompressorAudioProcessorEditor(LeviaCo
     setSize(kDefaultWidth, extendedOpen ? (kDefaultFaceH + kExtendedBayH) : kDefaultFaceH);
 
     startTimerHz(60);
+    currentTimerHz = 60;
 }
 
 LeviaCompressorAudioProcessorEditor::~LeviaCompressorAudioProcessorEditor()
 {
+    // Strict clean teardown order so closing the plugin or DAW is instantaneous and deadlock-free:
+    // 1. Halt timer & detach all APVTS listeners immediately
     stopTimer();
     auto& apvts = processor.getAPVTS();
     apvts.removeParameterListener(LeviaParams::power, this);
     apvts.removeParameterListener(LeviaParams::releaseMs, this);
     apvts.removeParameterListener(LeviaParams::holdMode, this);
+
+    // 2. Release all parameter attachments before tearing down child widgets
+    trimAtt.reset();
+    inputAtt.reset();
+    modelAtt.reset();
+    recoveryAtt.reset();
+    saturationAtt.reset();
+    outputAtt.reset();
+    dryWetAtt.reset();
+    powerAtt.reset();
+    autoGainAtt.reset();
+    extendedPanel.detachAndClear();
+
+    // 3. Free cached software images & detach LookAndFeel cleanly before member destructors run
+    cachedFaceplate = {};
+    vuMeter.clearCache();
     setLookAndFeel(nullptr);
 }
 
@@ -347,24 +364,13 @@ void LeviaCompressorAudioProcessorEditor::syncRecoveryFromRelease()
     syncingRecovery = false;
 }
 
-void LeviaCompressorAudioProcessorEditor::parameterChanged(const juce::String& parameterID, float newValue)
+void LeviaCompressorAudioProcessorEditor::parameterChanged(const juce::String& parameterID, float /*newValue*/)
 {
-    juce::MessageManager::callAsync([safeThis = juce::Component::SafePointer<LeviaCompressorAudioProcessorEditor>(this),
-                                     parameterID, newValue]()
-    {
-        if (!safeThis) return;
-
-        if (parameterID == LeviaParams::power)
-        {
-            const bool isOn = (newValue >= 0.5f);
-            safeThis->vuMeter.setPowerOn(isOn);
-            safeThis->vuMeter.repaint();
-        }
-        else if (parameterID == LeviaParams::releaseMs || parameterID == LeviaParams::holdMode)
-        {
-            safeThis->syncRecoveryFromRelease();
-        }
-    });
+    // Strictly lock-free, allocation-free atomic signaling (safe from audio thread & during DAW shutdown!)
+    if (parameterID == LeviaParams::power)
+        powerParamDirty.store(true, std::memory_order_release);
+    else if (parameterID == LeviaParams::releaseMs || parameterID == LeviaParams::holdMode)
+        recoveryParamDirty.store(true, std::memory_order_release);
 }
 
 void LeviaCompressorAudioProcessorEditor::updateAspectRatioConstraint()
@@ -411,17 +417,62 @@ void LeviaCompressorAudioProcessorEditor::setPreviewGainReductionDb(float grDb)
 
 void LeviaCompressorAudioProcessorEditor::timerCallback()
 {
-    constexpr float dt = 1.0f / 60.0f;
-    const bool powerOn = processor.getAPVTS().getRawParameterValue(LeviaParams::power)->load() >= 0.5f;
+    // Apply any lock-free parameter change flags posted from audio/host threads
+    bool active = false;
+    if (powerParamDirty.exchange(false, std::memory_order_acq_rel))
+    {
+        const bool isOn = processor.getAPVTS().getRawParameterValue(LeviaParams::power)->load(std::memory_order_relaxed) >= 0.5f;
+        vuMeter.setPowerOn(isOn);
+        vuMeter.repaint();
+        active = true;
+    }
+    if (recoveryParamDirty.exchange(false, std::memory_order_acq_rel))
+    {
+        syncRecoveryFromRelease();
+        active = true;
+    }
+
+    // When editor window is hidden/minimized in DAW, drop to ultra-low 10 Hz wake rate & skip painting
+    if (!isShowing())
+    {
+        if (currentTimerHz != 10)
+        {
+            currentTimerHz = 10;
+            startTimerHz(10);
+        }
+        return;
+    }
+
+    const float dt     = 1.0f / static_cast<float>(std::max(10, currentTimerHz));
+    const bool powerOn = processor.getAPVTS().getRawParameterValue(LeviaParams::power)->load(std::memory_order_relaxed) >= 0.5f;
     const float grDb   = powerOn ? processor.getMeterGrDb() : 0.0f;
 
     vuMeter.setPowerOn(powerOn);
     vuMeter.setTargetGrDb(grDb);
     if (vuMeter.tickBallistics(dt))
+    {
         vuMeter.repaint();
+        active = true;
+    }
 
-    if (extendedOpen)
-        extendedPanel.tickMeters(dt);
+    if (extendedOpen && extendedPanel.tickMeters(dt))
+        active = true;
+
+    // Adaptive timer throttling: instant 60 Hz when metering moves, drops to 15 Hz when idle (> 0.4 s)
+    if (active)
+    {
+        idleTicks = 0;
+        if (currentTimerHz != 60)
+        {
+            currentTimerHz = 60;
+            startTimerHz(60);
+        }
+    }
+    else if (++idleTicks > 24 && currentTimerHz != 15)
+    {
+        currentTimerHz = 15;
+        startTimerHz(15);
+    }
 }
 
 // ============================================================================
@@ -435,7 +486,7 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
     const int imgW = std::max(1, static_cast<int>(std::ceil(static_cast<float>(w) * scale)));
     const int imgH = std::max(1, static_cast<int>(std::ceil(static_cast<float>(h) * scale)));
 
-    cachedFaceplate = juce::Image(juce::Image::ARGB, imgW, imgH, true);
+    cachedFaceplate = juce::Image(juce::Image::ARGB, imgW, imgH, true, juce::SoftwareImageType());
     cachedFaceW     = w;
     cachedFaceH     = h;
     cachedFaceScale = scale;
@@ -448,64 +499,8 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
 
     using namespace LeviaUI;
 
-    // --- 1. Warm Cream Vintage Anodized Aluminum Faceplate with Soft Overhead Ceiling-Light Gradient ---
-    {
-        // Vertical studio light falloff: brighter top illuminated by ceiling light, gently richer shaded lower edge
-        juce::ColourGradient baseGrad(juce::Colour(0xFFEEE9DF), W * 0.5f, 0.0f,
-                                      juce::Colour(0xFFC8C1B2), W * 0.5f, H, false);
-        baseGrad.addColour(0.38, juce::Colour(0xFFE3DDD1));
-        baseGrad.addColour(0.72, juce::Colour(0xFFD6D0C2));
-        g.setGradientFill(baseGrad);
-        g.fillRect(0.0f, 0.0f, W, H);
-
-        // Soft overhead ceiling light cone falling from above top-center down across the faceplate
-        juce::ColourGradient ceilingLight(juce::Colour(0xFFFFFDF7).withAlpha(0.30f), W * 0.50f, -H * 0.16f,
-                                          juce::Colours::transparentWhite,           W * 0.50f,  H * 0.90f, true);
-        ceilingLight.addColour(0.45, juce::Colour(0xFFFFFCF3).withAlpha(0.13f));
-        g.setGradientFill(ceilingLight);
-        g.fillRect(0.0f, 0.0f, W, H);
-
-        // Gentle lower-corner ambient shadow falloff away from overhead ceiling fixture
-        juce::ColourGradient botLeftShade(juce::Colour(0xFF5A5448).withAlpha(0.13f), 0.0f, H,
-                                          juce::Colours::transparentBlack,           W * 0.34f, H * 0.45f, true);
-        g.setGradientFill(botLeftShade);
-        g.fillRect(0.0f, 0.0f, W * 0.45f, H);
-
-        juce::ColourGradient botRightShade(juce::Colour(0xFF5A5448).withAlpha(0.14f), W, H,
-                                           juce::Colours::transparentBlack,           W * 0.66f, H * 0.45f, true);
-        g.setGradientFill(botRightShade);
-        g.fillRect(W * 0.55f, 0.0f, W * 0.45f, H);
-
-        // Subtle side-edge rack-ear vignettes
-        juce::ColourGradient leftEdge(juce::Colour(0xFF7B766A).withAlpha(0.18f), 0.0f, H * 0.5f,
-                                      juce::Colours::transparentBlack,           W * 0.055f, H * 0.5f, false);
-        g.setGradientFill(leftEdge);
-        g.fillRect(0.0f, 0.0f, W * 0.07f, H);
-
-        juce::ColourGradient rightEdge(juce::Colours::transparentBlack,           W * 0.945f, H * 0.5f,
-                                       juce::Colour(0xFF6B665A).withAlpha(0.20f), W, H * 0.5f, false);
-        g.setGradientFill(rightEdge);
-        g.fillRect(W * 0.93f, 0.0f, W * 0.07f, H);
-
-        // Ultra-fine horizontal brushed anodized micro-grain
-        for (float y = 1.0f; y < H; y += 2.0f)
-        {
-            const uint32_t hash = static_cast<uint32_t>(y * 2654435761.0f);
-            const float a = 0.008f + 0.012f * static_cast<float>((hash >> 16) & 0xFF) / 255.0f;
-            g.setColour(((hash & 1u) == 0 ? juce::Colours::white : juce::Colour(0xFF5A5448)).withAlpha(a));
-            g.drawHorizontalLine(static_cast<int>(y), 0.0f, W);
-        }
-
-        // Tactile hardware top specular bevel & bottom recessed edge lip
-        g.setColour(juce::Colours::white.withAlpha(0.65f));
-        g.fillRect(0.0f, 0.0f, W, 1.5f);
-        g.setColour(juce::Colour(0xFF706B60).withAlpha(0.75f));
-        g.fillRect(0.0f, H - 2.0f, W, 2.0f);
-        g.setColour(juce::Colours::white.withAlpha(0.32f));
-        g.fillRect(0.0f, 0.0f, 1.2f, H);
-        g.setColour(juce::Colour(0xFF6B665C).withAlpha(0.50f));
-        g.fillRect(W - 1.5f, 0.0f, 1.5f, H);
-    }
+    // --- 1. Physically-Based Smooth Studio Ceiling-Lit Brushed Cream Aluminum Surface ---
+    LeviaLookAndFeel::renderBrushedMetalLighting(cachedFaceplate, false, false);
 
     // --- 2. Four Corner Rack-Mount Slots & Socket-Head Screws ---
     {
@@ -523,7 +518,7 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         LeviaLookAndFeel::drawHexSocketScrew(g, W * 0.9368f, H * 0.9320f, scrR);
     }
 
-    // Shared silkscreen typography sizes (embedded geometric Bold for bigger/section labels, Regular for basic/scale labels)
+    // Shared silkscreen typography sizes (embedded geometric SemiBold for bigger/section labels, Light for basic/scale labels)
     const juce::Font sectionFont = LeviaLookAndFeel::makeHardwareFont(H * 0.044f, true);
     const juce::Font subFont     = LeviaLookAndFeel::makeHardwareFont(H * 0.037f, true);
     const juce::Font smallFont   = LeviaLookAndFeel::makeHardwareFont(H * 0.035f, false);
@@ -563,6 +558,10 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         const juce::Path framePath = rawFrame.createPathWithRoundedCorners(H * 0.032f);
         g.setColour(Palette::crimsonBase);
         g.strokePath(framePath, juce::PathStrokeType(std::max(1.8f, H * 0.0058f)));
+
+        // Subtle high-corner enamel catch-light along the top corners of the INPUT CONTROL shield frame
+        LeviaLookAndFeel::drawHighCornerReflection(g, juce::Rectangle<float>(xL, yT, xR - xL, yMid - yT),
+                                                   H * 0.030f, 0.28f, true);
 
         // Radial Scale Ticks (0..10 with 4 fine minor ticks per step, clean breathing room inside frame)
         const float startDeg = -144.0f;
@@ -709,6 +708,10 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         g.setGradientFill(badgeGrad);
         g.fillPath(roundedBadge);
 
+        // Crisp high-corner studio light reflection on the upper corners of the AUTOGAIN crimson badge
+        LeviaLookAndFeel::drawHighCornerReflection(g, juce::Rectangle<float>(topL, yT, topR - topL, yMid - yT),
+                                                   H * 0.012f, 0.36f, true);
+
         // White OFF / ON text + two small white indicator dots (basic regular weight)
         const juce::Font agFont = LeviaLookAndFeel::makeHardwareFont(H * 0.032f, false);
         g.setFont(agFont);
@@ -774,22 +777,26 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         const juce::Rectangle<float> plate(W * 0.705f, H * 0.290f, W * 0.149f, H * 0.412f);
         const float cr = H * 0.022f;
 
-        // Subtle recessed plate shadow + solid vintage crimson fill with gentle top-left sheen
-        g.setColour(juce::Colour(0xFF1A0908).withAlpha(0.18f));
-        g.fillRoundedRectangle(plate.translated(H * 0.005f, H * 0.008f), cr);
+        // True Gaussian-blurred soft shadow beneath crimson escutcheon plate (zero hard stepped drop shadow)
+        LeviaLookAndFeel::drawSoftRoundedRectShadow(g, plate, cr, 0.74f, std::max(4.0f, H * 0.015f),
+                                                    H * 0.0015f, H * 0.0085f);
 
-        juce::ColourGradient plateGrad(Palette::crimsonHighlight.interpolatedWith(Palette::crimsonBase, 0.45f),
-                                       plate.getX(), plate.getY(),
-                                       Palette::crimsonDark.interpolatedWith(Palette::crimsonBase, 0.45f),
-                                       plate.getRight(), plate.getBottom(), false);
+        // Smooth radial overhead ceiling-lit satin crimson plate (rich deep burgundy in lower corners)
+        juce::ColourGradient plateGrad(juce::Colour(0xFF913432), plate.getCentreX(), plate.getY() - plate.getHeight() * 0.12f,
+                                       juce::Colour(0xFF471413), plate.getCentreX(), plate.getBottom() + plate.getHeight() * 0.22f, true);
+        plateGrad.addColour(0.45, Palette::crimsonBase);
+        plateGrad.addColour(0.82, Palette::crimsonDark);
         g.setGradientFill(plateGrad);
         g.fillRoundedRectangle(plate, cr);
 
-        // Subtle bevel highlight around solid crimson plate
-        juce::ColourGradient plateRim(juce::Colours::white.withAlpha(0.22f), plate.getX(), plate.getY(),
-                                      juce::Colours::black.withAlpha(0.28f), plate.getRight(), plate.getBottom(), false);
+        // Subtle overhead rolled chamfer rim
+        juce::ColourGradient plateRim(juce::Colours::white.withAlpha(0.18f), plate.getCentreX(), plate.getY(),
+                                      juce::Colours::black.withAlpha(0.32f), plate.getCentreX(), plate.getBottom(), false);
         g.setGradientFill(plateRim);
-        g.drawRoundedRectangle(plate.reduced(0.6f), cr, 1.1f);
+        g.drawRoundedRectangle(plate.reduced(0.5f), cr, 0.90f);
+
+        // Crisp lacquered-metal high-corner studio light reflections on the upper corners of the OUTPUT crimson plate
+        LeviaLookAndFeel::drawHighCornerReflection(g, plate, cr, 0.40f, true);
 
         // White Radial Scale (-10..0, 4 minor sub-ticks per integer, clean margin inside plate)
         const float startDeg = -144.0f;
@@ -847,7 +854,7 @@ void LeviaCompressorAudioProcessorEditor::rebuildFaceplateCache(float faceW, flo
         drawTrackedText(g, "DRY", W * 0.872f, H * 0.342f, dwFont, H * 0.001f, Palette::inkDark);
         drawTrackedText(g, "WET", W * 0.910f, H * 0.342f, dwFont, H * 0.001f, Palette::inkDark);
 
-        // Right-side branding: LEVIA (embedded geometric Bold company wordmark) over DIGITAL COMPRESSOR (Regular product subtitle)
+        // Right-side branding: LEVIA (embedded geometric SemiBold company wordmark) over DIGITAL COMPRESSOR (Light product subtitle)
         const juce::Font companyFont = LeviaLookAndFeel::makeHardwareFont(H * 0.058f, true);
         const juce::Font productFont = LeviaLookAndFeel::makeHardwareFont(H * 0.0265f, false);
         drawTrackedText(g, "LEVIA",              W * 0.9235f, H * 0.515f, companyFont, H * 0.0065f, Palette::inkDark);

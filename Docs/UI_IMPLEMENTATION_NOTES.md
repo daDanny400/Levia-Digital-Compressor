@@ -44,7 +44,7 @@ Every elevated knob, switch, push-button, and meter bezel casts a physically pla
   4. **Feathery Overhang Cast AO**: The lower Calibration Bay receives a gentle exponential ambient-occlusion shadow directly beneath the upper chassis lip.
 
 ### Embedded Cross-Platform Typography (SIL OFL 1.1)
-- `LeviaLookAndFeel::makeHardwareFont()` loads `juce::Typeface::Ptr` instances exclusively from embedded binary font data (`Resources/Fonts/Outfit-Bold.ttf` and `Outfit-Regular.ttf` compiled via `juce_add_binary_data` and managed inside `SharedResourcePointer<SharedRenderResources>`). No commercial or system-installed fonts are imported or probed, guaranteeing identical refined rendering on Windows, macOS, and Linux and clean teardown on DAW exit.
+- `LeviaLookAndFeel::makeHardwareFont()` loads `juce::Typeface::Ptr` instances exclusively from embedded binary font data (`Resources/Fonts/Outfit-SemiBold.ttf` and `Outfit-Light.ttf` compiled via `juce_add_binary_data` and managed inside `SharedResourcePointer<SharedRenderResources>`). No commercial or system-installed fonts are imported or probed, guaranteeing identical refined rendering on Windows, macOS, and Linux and clean teardown on DAW exit.
 - Bigger headings and company branding (`LEVIA`, `INPUT CONTROL`, `OUTPUT ATTENUATOR (dB)`, `THRESHOLD`..`MAKEUP`) render in Bold; basic/secondary text (`DIGITAL COMPRESSOR`, radial scale numbers, parameter readouts, toolbar controls) render in Regular.
 
 ### Conical Anisotropic Brushed Metal Knobs (`drawConicalBrushedMetal` & `getOrCreateBrushedMetalDisc`)

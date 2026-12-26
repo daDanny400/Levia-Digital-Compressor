@@ -38,6 +38,15 @@ namespace LeviaDSP
                                  double currentGrDb,
                                  double& outL, double& outR) noexcept;
 
+        /** Batched block processor: hoists wet/power/limiter states and writes float outputs directly. */
+        void processStereoBlock(const double* dryL, const double* dryR,
+                                const double* wetL, const double* wetR,
+                                const double* grDb,
+                                float* mainL, float* mainR,
+                                bool isMono,
+                                int numSamples,
+                                double& outPeakL, double& outPeakR) noexcept;
+
         double getCurrentAutoGainDb() const noexcept { return autoGainDbState; }
         bool   isFullyBypassed()      const noexcept { return (powerRampTarget <= 0.0 && powerRampCurrent <= 0.0); }
 

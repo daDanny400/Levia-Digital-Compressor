@@ -224,8 +224,9 @@ namespace LeviaUI
         if (makeupCtrl.slider.onValueChange)  makeupCtrl.slider.onValueChange();
     }
 
-    void ExtendedPanelComponent::tickMeters(float dtSec)
+    bool ExtendedPanelComponent::tickMeters(float dtSec)
     {
+        bool active = false;
         if (levelMeter.updateLevels(processor.getMeterInPeakL(),
                                     processor.getMeterInPeakR(),
                                     processor.getMeterGrDb(),
@@ -234,6 +235,7 @@ namespace LeviaUI
                                     dtSec))
         {
             levelMeter.repaint();
+            active = true;
         }
 
         const float ag = processor.getMeterAutoGainDb();
@@ -244,12 +246,31 @@ namespace LeviaUI
             const juce::String sign = (agTenths >= 1) ? "+" : "";
             autoGainReadout.setText("AUTO: " + sign + juce::String(static_cast<float>(agTenths) * 0.1f, 1) + " dB",
                                     juce::dontSendNotification);
+            active = true;
         }
 
         const bool canU = processor.getUndoManager().canUndo();
         const bool canR = processor.getUndoManager().canRedo();
         if (undoBtn.isEnabled() != canU) undoBtn.setEnabled(canU);
         if (redoBtn.isEnabled() != canR) redoBtn.setEnabled(canR);
+        return active;
+    }
+
+    void ExtendedPanelComponent::detachAndClear()
+    {
+        osAttachment.reset();
+        topoAttachment.reset();
+        extScAttachment.reset();
+        xfmrAttachment.reset();
+        limiterAttachment.reset();
+        threshCtrl.attachment.reset();
+        ratioCtrl.attachment.reset();
+        attackCtrl.attachment.reset();
+        releaseCtrl.attachment.reset();
+        kneeCtrl.attachment.reset();
+        scHpfCtrl.attachment.reset();
+        makeupCtrl.attachment.reset();
+        cachedBg = {};
     }
 
     void ExtendedPanelComponent::rebuildDarkFaceplateCache(int w, int h, float scale)
@@ -260,7 +281,7 @@ namespace LeviaUI
         const int imgW = std::max(1, static_cast<int>(std::ceil(static_cast<float>(w) * scale)));
         const int imgH = std::max(1, static_cast<int>(std::ceil(static_cast<float>(h) * scale)));
 
-        cachedBg    = juce::Image(juce::Image::ARGB, imgW, imgH, true);
+        cachedBg    = juce::Image(juce::Image::ARGB, imgW, imgH, true, juce::SoftwareImageType());
         cachedW     = w;
         cachedH     = h;
         cachedScale = scale;
@@ -271,62 +292,16 @@ namespace LeviaUI
         const float W = static_cast<float>(w);
         const float H = static_cast<float>(h);
 
-        // --- 1. Dark Vintage Brushed Anodized Faceplate with Overhead Ceiling-Light Gradient ---
+        // --- 1. Physically-Based Smooth Studio Ceiling-Lit Dark Brushed Anodized Surface ---
+        LeviaLookAndFeel::renderBrushedMetalLighting(cachedBg, true, true);
+
+        // Subtle recessed hardware rack seam softly lit at center-top beneath upper panel lip
         {
-            juce::ColourGradient baseGrad(juce::Colour(0xFF545049), W * 0.5f, 0.0f,
-                                          juce::Colour(0xFF282622), W * 0.5f, H, false);
-            baseGrad.addColour(0.45, Palette::bayBgMid);
-            g.setGradientFill(baseGrad);
-            g.fillRect(0.0f, 0.0f, W, H);
-
-            // Soft overhead ceiling down-light pool sweeping from top-center downward
-            juce::ColourGradient ceilingLight(juce::Colour(0xFFFFFBF2).withAlpha(0.13f), W * 0.50f, -H * 0.25f,
-                                              juce::Colours::transparentWhite,           W * 0.50f,  H * 0.92f, true);
-            ceilingLight.addColour(0.48, juce::Colour(0xFFFFFBF2).withAlpha(0.055f));
-            g.setGradientFill(ceilingLight);
-            g.fillRect(0.0f, 0.0f, W, H);
-
-            // Matching side edge & lower-corner depth vignettes
-            juce::ColourGradient leftEdge(juce::Colours::black.withAlpha(0.32f), 0.0f, H * 0.5f,
-                                          juce::Colours::transparentBlack,       W * 0.055f, H * 0.5f, false);
-            g.setGradientFill(leftEdge);
-            g.fillRect(0.0f, 0.0f, W * 0.07f, H);
-
-            juce::ColourGradient rightEdge(juce::Colours::transparentBlack,       W * 0.945f, H * 0.5f,
-                                           juce::Colours::black.withAlpha(0.34f), W, H * 0.5f, false);
-            g.setGradientFill(rightEdge);
-            g.fillRect(W * 0.93f, 0.0f, W * 0.07f, H);
-
-            // Subtle lower-edge falloff away from overhead ceiling fixture
-            juce::ColourGradient bottomShade(juce::Colours::transparentBlack,       W * 0.5f, H * 0.62f,
-                                             juce::Colours::black.withAlpha(0.22f), W * 0.5f, H, false);
-            g.setGradientFill(bottomShade);
-            g.fillRect(0.0f, H * 0.60f, W, H * 0.40f);
-
-            // Matching horizontal brushed anodized micro-grain
-            for (float y = 1.0f; y < H; y += 2.0f)
-            {
-                const uint32_t hash = static_cast<uint32_t>(y * 2654435761.0f);
-                const float a = 0.012f + 0.016f * static_cast<float>((hash >> 16) & 0xFF) / 255.0f;
-                g.setColour(((hash & 1u) == 0 ? juce::Colours::white : juce::Colours::black).withAlpha(a));
-                g.drawHorizontalLine(static_cast<int>(y), 0.0f, W);
-            }
-
-            // Recessed rack seam shadow beneath main cream faceplate + signature dark crimson divider line
-            juce::ColourGradient seamShadow(juce::Colours::black.withAlpha(0.58f), 0.0f, 0.0f,
-                                            juce::Colours::transparentBlack,       0.0f, 9.0f, false);
-            g.setGradientFill(seamShadow);
-            g.fillRect(0.0f, 0.0f, W, 9.0f);
-
-            g.setColour(Palette::crimsonDarkHi);
-            g.fillRect(0.0f, 0.0f, W, 2.0f);
-
-            // Hardware side & bottom specular bevels matching main faceplate
-            g.setColour(juce::Colours::white.withAlpha(0.14f));
-            g.fillRect(0.0f, 2.0f, 1.2f, H - 2.0f);
-            g.setColour(juce::Colours::black.withAlpha(0.55f));
-            g.fillRect(W - 1.5f, 0.0f, 1.5f, H);
-            g.fillRect(0.0f, H - 2.0f, W, 2.0f);
+            juce::ColourGradient trimGrad(juce::Colour(0xFF181412).withAlpha(0.85f), 0.0f, 0.0f,
+                                          juce::Colour(0xFF181412).withAlpha(0.85f), W,    0.0f, false);
+            trimGrad.addColour(0.50, Palette::crimsonDarkLo.withAlpha(0.82f));
+            g.setGradientFill(trimGrad);
+            g.fillRect(0.0f, 0.0f, W, 1.5f);
         }
 
         // --- 2. Symmetrical 4-Corner Hardware Hex Socket Screws matching the Main Faceplate ---
@@ -362,33 +337,40 @@ namespace LeviaUI
 
             const juce::Path framePath = rawFrame.createPathWithRoundedCorners(6.0f);
 
-            // Subtle recessed dark interior fill inside outline
-            g.setColour(juce::Colours::black.withAlpha(0.14f));
+            // Soft overhead-blended recessed tint inside outline (no harsh flat dark rectangle)
+            juce::ColourGradient wellGrad(juce::Colours::black.withAlpha(0.08f), dynamicsFrameBounds.getCentreX(), yT,
+                                          juce::Colours::black.withAlpha(0.24f), dynamicsFrameBounds.getCentreX(), yB, false);
+            g.setGradientFill(wellGrad);
             g.fillPath(framePath);
 
             // Signature crimson outline stroke (slightly darkened to harmonize with smoked faceplate)
-            g.setColour(Palette::crimsonDarkHi);
-            g.strokePath(framePath, juce::PathStrokeType(1.8f));
+            g.setColour(Palette::crimsonDarkHi.withAlpha(0.88f));
+            g.strokePath(framePath, juce::PathStrokeType(1.7f));
+
+            // Delicate high-corner enamel light reflection on the upper corners of the Dynamics frame
+            LeviaLookAndFeel::drawHighCornerReflection(g, dynamicsFrameBounds, 6.0f, 0.24f, true);
         }
 
         if (!tonePlateBounds.isEmpty())
         {
-            // Solid darkened vintage crimson beveled rounded plate behind SC HPF & MAKEUP (mirrors OUTPUT ATTENUATOR plate!)
+            // Solid darkened vintage crimson satin plate behind SC HPF & MAKEUP with true Gaussian soft shadow
             const float cr = 7.0f;
-            g.setColour(juce::Colours::black.withAlpha(0.28f));
-            g.fillRoundedRectangle(tonePlateBounds.translated(2.0f, 3.0f), cr);
+            LeviaLookAndFeel::drawSoftRoundedRectShadow(g, tonePlateBounds, cr, 0.80f, 5.5f, 0.5f, 3.0f);
 
-            juce::ColourGradient plateGrad(Palette::crimsonDarkHi.interpolatedWith(Palette::crimsonDarkPanel, 0.55f),
-                                           tonePlateBounds.getX(), tonePlateBounds.getY(),
-                                           Palette::crimsonDarkLo.interpolatedWith(Palette::crimsonDarkPanel, 0.45f),
-                                           tonePlateBounds.getRight(), tonePlateBounds.getBottom(), false);
+            juce::ColourGradient plateGrad(juce::Colour(0xFF722725), tonePlateBounds.getCentreX(), tonePlateBounds.getY() - tonePlateBounds.getHeight() * 0.10f,
+                                           juce::Colour(0xFF330F0E), tonePlateBounds.getCentreX(), tonePlateBounds.getBottom() + tonePlateBounds.getHeight() * 0.25f, true);
+            plateGrad.addColour(0.48, Palette::crimsonDarkPanel);
+            plateGrad.addColour(0.85, Palette::crimsonDarkLo);
             g.setGradientFill(plateGrad);
             g.fillRoundedRectangle(tonePlateBounds, cr);
 
-            juce::ColourGradient plateRim(juce::Colours::white.withAlpha(0.18f), tonePlateBounds.getX(), tonePlateBounds.getY(),
-                                          juce::Colours::black.withAlpha(0.45f), tonePlateBounds.getRight(), tonePlateBounds.getBottom(), false);
+            juce::ColourGradient plateRim(juce::Colours::white.withAlpha(0.14f), tonePlateBounds.getCentreX(), tonePlateBounds.getY(),
+                                          juce::Colours::black.withAlpha(0.48f), tonePlateBounds.getCentreX(), tonePlateBounds.getBottom(), false);
             g.setGradientFill(plateRim);
-            g.drawRoundedRectangle(tonePlateBounds.reduced(0.6f), cr, 1.1f);
+            g.drawRoundedRectangle(tonePlateBounds.reduced(0.5f), cr, 0.90f);
+
+            // Crisp studio light reflection on the high rounded corners of the dark crimson plate
+            LeviaLookAndFeel::drawHighCornerReflection(g, tonePlateBounds, cr, 0.34f, true);
         }
 
         // --- 4. Crisp Radial Hardware Scale Tick Marks around all 7 Dark Calibration Knobs ---

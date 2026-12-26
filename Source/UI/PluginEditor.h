@@ -82,11 +82,11 @@ private:
         void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
     };
 
-    /** Interactive AUTOGAIN toggle rendered as the authentic small brushed aluminum rotary switch. */
+    /** Interactive AUTOGAIN toggle rendered directly as the small brushed aluminum rotary switch (zero Slider alloc). */
     class AutoGainSwitchComponent : public juce::ToggleButton
     {
     public:
-        explicit AutoGainSwitchComponent(LeviaUI::LeviaLookAndFeel& lf) : lookAndFeelRef(lf) {}
+        AutoGainSwitchComponent() = default;
         void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
         bool hitTest(int x, int y) override
         {
@@ -97,8 +97,6 @@ private:
             const float dy = static_cast<float>(y) - cy;
             return (dx * dx + dy * dy) <= (r * r);
         }
-    private:
-        LeviaUI::LeviaLookAndFeel& lookAndFeelRef;
     };
 
     /** Discreet hardware-matched pull tab at the bottom-center rim of the cream faceplate. */
@@ -151,8 +149,16 @@ private:
 
     // Collapsible Dark Studio Calibration Bay
     LeviaUI::ExtendedPanelComponent extendedPanel;
-    bool extendedOpen = false;
+    bool extendedOpen    = false;
     bool syncingRecovery = false;
+
+    // Lock-free atomic dirty flags updated by parameterChanged() (zero MessageManager::callAsync on audio/teardown threads)
+    std::atomic<bool> powerParamDirty    { false };
+    std::atomic<bool> recoveryParamDirty { false };
+
+    // Adaptive timer throttling (60 Hz active -> 15 Hz idle -> 10 Hz hidden) to slash multi-instance DAW overhead
+    int currentTimerHz = 60;
+    int idleTicks      = 0;
 
     // Cached HiDPI static cream hardware faceplate (silkscreen, panels, ticks, screws, brushed texture)
     juce::Image cachedFaceplate;
