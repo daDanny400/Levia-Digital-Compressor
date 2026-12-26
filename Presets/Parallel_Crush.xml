@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LeviaDigitalCompressorState presetName="Parallel Crush" category="Parallel" tags="Parallel,Drums,Aggressive,Saturation" plugin="Levia Digital Compressor" version="1.0.0">
+  <PARAM id="power" value="1.0"/>
+  <PARAM id="trim_db" value="2.0"/>
+  <PARAM id="input_control" value="8.6"/>
+  <PARAM id="model" value="2.0"/>
+  <PARAM id="recovery" value="1.0"/>
+  <PARAM id="autogain" value="1.0"/>
+  <PARAM id="saturation" value="82.0"/>
+  <PARAM id="output_atten_db" value="-1.5"/>
+  <PARAM id="dry_wet" value="45.0"/>
+  <PARAM id="threshold_db" value="-22.0"/>
+  <PARAM id="ratio" value="8.5"/>
+  <PARAM id="attack_ms" value="2.5"/>
+  <PARAM id="release_ms" value="50.0"/>
+  <PARAM id="knee_db" value="6.0"/>
+  <PARAM id="makeup_gain_db" value="2.0"/>
+  <PARAM id="sc_hpf_hz" value="85.0"/>
+  <PARAM id="oversampling" value="2.0"/>
+  <PARAM id="topology" value="1.0"/>
+  <PARAM id="ext_sidechain" value="0.0"/>
+  <PARAM id="transformer" value="1.0"/>
+  <PARAM id="safety_limiter" value="1.0"/>
+  <PARAM id="hold_mode" value="0.0"/>
+</LeviaDigitalCompressorState>

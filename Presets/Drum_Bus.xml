@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LeviaDigitalCompressorState presetName="Drum Bus" category="Drums" tags="Drums,Bus,Punch,Glue" plugin="Levia Digital Compressor" version="1.0.0">
+  <PARAM id="power" value="1.0"/>
+  <PARAM id="trim_db" value="0.5"/>
+  <PARAM id="input_control" value="6.2"/>
+  <PARAM id="model" value="1.0"/>
+  <PARAM id="recovery" value="3.0"/>
+  <PARAM id="autogain" value="1.0"/>
+  <PARAM id="saturation" value="46.0"/>
+  <PARAM id="output_atten_db" value="-1.0"/>
+  <PARAM id="dry_wet" value="85.0"/>
+  <PARAM id="threshold_db" value="-14.0"/>
+  <PARAM id="ratio" value="5.2"/>
+  <PARAM id="attack_ms" value="26.0"/>
+  <PARAM id="release_ms" value="130.0"/>
+  <PARAM id="knee_db" value="10.0"/>
+  <PARAM id="makeup_gain_db" value="0.0"/>
+  <PARAM id="sc_hpf_hz" value="120.0"/>
+  <PARAM id="oversampling" value="1.0"/>
+  <PARAM id="topology" value="0.0"/>
+  <PARAM id="ext_sidechain" value="0.0"/>
+  <PARAM id="transformer" value="1.0"/>
+  <PARAM id="safety_limiter" value="1.0"/>
+  <PARAM id="hold_mode" value="0.0"/>
+</LeviaDigitalCompressorState>
